@@ -1,0 +1,11 @@
+node_modules
+.vercel
+.env*
+
+# Không đưa lên GitHub
+app/screenshots.rar
+app/screenshots/
+tools/out/
+supabase/.temp/
+supabase/.branches/
+*.log

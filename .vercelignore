@@ -1,0 +1,10 @@
+tools
+supabase
+scss
+node_modules
+gulpfile.js
+package.json
+package-lock.json
+app/screenshots.rar
+app/screenshots
+*.md

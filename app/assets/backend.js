@@ -1,0 +1,190 @@
+/* Kết nối Supabase: đăng nhập, nạp dữ liệu theo quyền, ghi thay đổi, cấp link xem file.
+   Các màn vẫn làm việc với một object trạng thái như prototype; lớp này thay localStorage bằng máy chủ.
+   Quyền thật do RLS trên Supabase quyết định: màn nào cũng chỉ nhận được dữ liệu người dùng được xem. */
+(function (window) {
+  'use strict';
+
+  var cfg = window.HSNV_CONFIG || {};
+  var db = window.supabase.createClient(cfg.url, cfg.anonKey);
+  var cache = null, me = null, queue = Promise.resolve(), pending = 0, onFail = null;
+  var LINK_SECONDS = 300;
+
+  function clone(v) { return JSON.parse(JSON.stringify(v)); }
+  function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+  function check(r) { if (r.error) throw r.error; return r.data; }
+
+  function message(e) {
+    var m = (e && (e.message || e.error_description)) || String(e);
+    if (/row-level security|violates|permission|Bước duyệt|Không có quyền|JWT/i.test(m)) return 'Máy chủ từ chối thao tác: ' + m;
+    if (/Failed to fetch|NetworkError/i.test(m)) return 'Mất kết nối tới máy chủ. Thao tác chưa được lưu.';
+    return m;
+  }
+
+  // Đọc toàn bộ dữ liệu người dùng được xem.
+  function load() {
+    var admin = me.role === 'admin';
+    return Promise.all([
+      admin ? Promise.resolve([]) : db.from('records_v').select('id, data').order('id').then(check),
+      db.from('accounts').select('*').order('id').then(check),
+      admin ? db.from('audit').select('at, who, email, text').order('id', { ascending: false }).limit(300).then(check) : Promise.resolve([]),
+      admin ? Promise.resolve([]) : db.from('skills').select('*').order('name').then(check)
+    ]).then(function (r) {
+      var contracts = r[0].map(function (x) { return x.data; });
+      var max = contracts.reduce(function (n, k) { return Math.max(n, Number(k.id.replace(/\D/g, '')) || 0); }, 0);
+      cache = {
+        role: me.role, dept: me.role === 'tp' ? me.dept : '', me: me,
+        contracts: contracts, nextContract: max + 1,
+        accounts: r[1].map(function (u) { return { id: u.id, code: u.code || '', name: u.name, email: u.email, role: u.role || '', dept: u.dept || '', active: u.active, pending: u.pending || undefined }; }),
+        audit: r[2].reverse().map(function (l) { return { at: l.at, who: l.who + (l.email ? ' (' + l.email + ')' : ''), text: l.text }; }),
+        skills: r[3],
+        list: [], jobs: [], next: 1, nextJob: 1
+      };
+      cache.accounts.forEach(function (u) { if (!u.pending) delete u.pending; });
+    });
+  }
+
+  function accountRow(u) {
+    return { id: u.id, code: u.code || null, name: u.name, email: u.email, role: u.role || null, dept: u.dept || '', active: !!u.active, pending: u.pending || null };
+  }
+
+  // So trạng thái mới với bản đã nạp, chỉ ghi phần thay đổi. Ghi tuần tự để giữ thứ tự thao tác.
+  function changes(old, now) {
+    var jobs = [];
+    var oldK = {}; old.contracts.forEach(function (k) { oldK[k.id] = k; });
+    now.contracts.forEach(function (k) {
+      var o = oldK[k.id];
+      if (!o) jobs.push(function () { return db.from('records').insert({ id: k.id, data: k }).then(check); });
+      else if (!same(o, k)) jobs.push(function () { return db.from('records').update({ data: k }).eq('id', k.id).select('id').then(check).then(function (d) { if (!d.length) throw new Error('Không có quyền sửa hồ sơ ' + k.id); }); });
+    });
+    var oldU = {}; old.accounts.forEach(function (u) { oldU[u.id] = u; });
+    now.accounts.forEach(function (u) {
+      var o = oldU[u.id];
+      if (!o) jobs.push(function () { return db.from('accounts').insert(accountRow(u)).then(check); });
+      else if (!same(accountRow(o), accountRow(u))) {
+        jobs.push(function () { return db.from('accounts').update(accountRow(u)).eq('id', u.id).select('id').then(check).then(function (d) { if (!d.length) throw new Error('Không có quyền sửa tài khoản ' + u.email); }); });
+      }
+    });
+    var known = {}; (old.skills || []).forEach(function (x) { known[x.name] = true; });
+    (now.skills || []).forEach(function (x) {
+      if (!known[x.name]) jobs.push(function () { return db.from('skills').insert({ name: x.name, grp: x.grp || 'Khác', synonyms: x.synonyms || [], is_new: true }).then(check); });
+    });
+    now.audit.slice(old.audit.length).forEach(function (l) {
+      jobs.push(function () { return db.from('audit').insert({ who: l.who, text: l.text }).then(check); });
+    });
+    return jobs;
+  }
+
+  function save(s) {
+    var jobs = changes(cache, s);
+    cache = clone(s);
+    jobs.forEach(function (job) {
+      pending++;
+      queue = queue.then(job).catch(function (e) {
+        // Máy chủ từ chối: nạp lại dữ liệu thật rồi báo cho người dùng.
+        return load().then(function () { if (onFail) onFail(message(e)); }, function () { if (onFail) onFail(message(e)); });
+      }).then(function () { pending--; });
+    });
+    return true;
+  }
+
+  function flush() { return queue.then(function () { return pending === 0; }); }
+
+  function audit(text) {
+    return db.from('audit').insert({ who: me ? Store.roleText(me.role, me.dept) + ' · ' + me.name : '', text: text }).then(function () {});
+  }
+
+  // Link xem file có hạn 5 phút; mỗi lần cấp link được ghi nhật ký (88A). Bản gốc không bao giờ cấp link.
+  var links = {};
+  function fileUrl(k, copy) {
+    var bucket = copy === 'luu' ? 'ban-luu' : 'ban-tp';
+    var p = k.files && k.files[copy];
+    if (!p) return Promise.reject(new Error('Hồ sơ chưa có file.'));
+    var key = bucket + '/' + p, hit = links[key];
+    if (hit && hit.until > Date.now()) return Promise.resolve(hit.url);
+    return db.storage.from(bucket).createSignedUrl(p, LINK_SECONDS).then(function (r) {
+      if (r.error) throw r.error;
+      links[key] = { url: r.data.signedUrl, until: Date.now() + (LINK_SECONDS - 30) * 1000 };
+      audit('Xem ' + (copy === 'luu' ? 'bản lưu' : 'bản Trưởng phòng') + ' ' + k.id);
+      return r.data.signedUrl;
+    });
+  }
+
+  function upload(bucket, path, blob, type) {
+    return db.storage.from(bucket).upload(path, blob, { contentType: type, upsert: false }).then(function (r) { if (r.error) throw r.error; return path; });
+  }
+
+  function account(email) {
+    return db.from('accounts').select('*').ilike('email', email).maybeSingle().then(check);
+  }
+
+  function login(email, password) {
+    return db.auth.signInWithPassword({ email: email, password: password }).then(function (r) {
+      if (r.error) throw new Error(/Invalid login/i.test(r.error.message) ? 'Sai email hoặc mật khẩu.' : r.error.message);
+      return account(email);
+    }).then(function (u) {
+      if (!u || !u.active || !u.role) {
+        return db.auth.signOut().then(function () { throw new Error('Tài khoản chưa được Giám đốc kích hoạt hoặc đã bị khóa.'); });
+      }
+      me = u;
+      return audit('Đăng nhập').then(function () { return u; });
+    });
+  }
+
+  // Tạo mật khẩu lần đầu cho email Admin đã đề nghị và Giám đốc đã duyệt.
+  function activate(email, password) {
+    return db.auth.signUp({ email: email, password: password }).then(function (r) {
+      if (r.error) throw new Error(/registered|exists/i.test(r.error.message) ? 'Email này đã có mật khẩu. Hãy đăng nhập.' : r.error.message);
+      if (!r.data.session) return null;
+      return login(email, password);
+    });
+  }
+
+  function logout() {
+    return (me ? audit('Đăng xuất') : Promise.resolve()).then(function () { return db.auth.signOut(); })
+      .then(function () { location.href = 'dang-nhap.html'; });
+  }
+
+  function loadScripts(list) {
+    return list.reduce(function (p, src) {
+      return p.then(function () {
+        return new Promise(function (res, rej) {
+          var el = document.createElement('script');
+          el.src = src; el.onload = res; el.onerror = function () { rej(new Error('Không tải được ' + src)); };
+          document.body.appendChild(el);
+        });
+      });
+    }, Promise.resolve());
+  }
+
+  function fatal(text) {
+    document.body.innerHTML = '<main class="container py-5"><div class="card shadow border-left-danger"><div class="card-body">' +
+      '<h1 class="h5 text-gray-800">Không mở được trang</h1><p>' + String(text).replace(/</g, '&lt;') + '</p>' +
+      '<a class="btn btn-primary btn-sm" href="dang-nhap.html">Về trang đăng nhập</a></div></div></main>';
+  }
+
+  // Mỗi trang nghiệp vụ gọi boot với danh sách script của trang, chạy sau khi đã đăng nhập và nạp dữ liệu.
+  function boot(scripts) {
+    document.body.innerHTML = '<div class="text-center py-5 text-gray-600">Đang tải dữ liệu…</div>';
+    return db.auth.getSession().then(function (r) {
+      var session = r.data.session;
+      if (!session) { location.replace('dang-nhap.html'); return null; }
+      return account(session.user.email).then(function (u) {
+        if (!u || !u.active || !u.role) return db.auth.signOut().then(function () { location.replace('dang-nhap.html?locked=1'); return null; });
+        me = u;
+        return load().then(function () { return loadScripts(scripts); });
+      });
+    }).catch(function (e) { fatal(message(e)); });
+  }
+
+  // Thay phần lưu trữ của prototype.
+  Store.load = function () { return clone(cache); };
+  Store.save = save;
+  Store.seed = function () { return clone(cache); };
+
+  window.Backend = {
+    db: db, boot: boot, login: login, activate: activate, logout: logout, flush: flush, reload: load,
+    fileUrl: fileUrl, upload: upload, audit: audit, message: message,
+    me: function () { return me; },
+    onFail: function (fn) { onFail = fn; }
+  };
+})(window);

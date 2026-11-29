@@ -1,0 +1,169 @@
+// Test end-to-end trên Chrome thật với Supabase. Chạy sau db reset + upload-seed-files, khi web đang chạy.
+// node tools/e2e.mjs [http://127.0.0.1:8080/app/] [thư mục lưu ảnh chụp]
+import fs from 'node:fs';
+import path from 'node:path';
+import {launch, sleep} from './cdp.mjs';
+import {ROOT, CONFIG} from './supa.mjs';
+
+const BASE = process.argv[2] || 'http://127.0.0.1:8080/app/';
+const SHOTS = process.argv[3];
+const SAMPLE = path.join(ROOT, 'app', 'du-lieu-mau');
+const answers = JSON.parse(fs.readFileSync(path.join(SAMPLE, 'dap-an.json'), 'utf8'));
+const c = await launch();
+let pass = 0, fail = 0;
+const T0 = Date.now();
+const ok = (name, cond, extra = '') => { cond ? pass++ : fail++; console.log(((Date.now() - T0) / 1000).toFixed(0).padStart(4), cond ? 'ok  ' : 'FAIL', name, extra); };
+const wait = async (expr, ms = 15000) => { for (let t = 0; t < ms; t += 200) { if (await c.ev(expr).catch(() => false)) return true; await sleep(200); } return false; };
+const go = async u => { await c.go(BASE + u); await wait("!!document.querySelector('#main') && !!document.querySelector('#sideItems li')", 15000); await sleep(400); };
+const text = q => c.ev(`(document.querySelector(${JSON.stringify(q)})||{}).innerText||''`);
+const click = async q => { await c.ev(`document.querySelector(${JSON.stringify(q)}).click()`); await sleep(400); };
+const state = e => c.ev(`(() => { const s = Store.load(); return ${e} })()`);
+const shot = async name => { if (SHOTS) { fs.mkdirSync(SHOTS, {recursive: true}); fs.writeFileSync(path.join(SHOTS, name + '.png'), await c.shot()); } };
+
+async function login(email) {
+  await c.go(BASE + 'dang-nhap.html');
+  await c.ev('Backend.db.auth.signOut().then(() => 1)');
+  await c.go(BASE + 'dang-nhap.html');
+  await c.ev(`(() => { document.querySelector('#email').value = ${JSON.stringify(email)}; document.querySelector('#password').value = ${JSON.stringify(CONFIG.password)}; document.querySelector('#loginForm').requestSubmit(); return 1 })()`);
+  return wait("!/dang-nhap/.test(location.pathname) && !!document.querySelector('#sideItems li')", 15000);
+}
+
+const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+
+try {
+  await c.size(1366, 900);
+
+  // Đăng nhập
+  await c.go(BASE + 'dang-nhap.html');
+  await c.ev(`(() => { document.querySelector('#email').value = 'hr@example.com'; document.querySelector('#password').value = 'sai-mat-khau'; document.querySelector('#loginForm').requestSubmit(); return 1 })()`);
+  ok('Sai mật khẩu bị từ chối', await wait("!document.querySelector('#error').hidden && /Sai email/.test(document.querySelector('#error').innerText)"));
+  await c.go(BASE + 'tong-quan.html');
+  ok('Chưa đăng nhập thì về trang đăng nhập', await wait("/dang-nhap/.test(location.pathname)"));
+  ok('HR đăng nhập', await login('hr@example.com'));
+  ok('Topbar hiện tên thật', /Nguyễn Thanh Hà/.test(await text('#roleName')));
+  ok('Menu có Kỹ năng', /Kỹ năng/.test(await text('#sideItems')));
+  await shot('01-tong-quan-hr');
+
+  // Xem file đã lưu
+  await go('chi-tiet-hop-dong.html?id=HS-0014&from=kho');
+  ok('HR xem bản lưu (ảnh tải được)', await wait("(document.querySelector('#docImg img')||{}).naturalWidth > 500", 15000));
+  ok('Có chữ chìm tên người xem', /Nguyễn Thanh Hà/.test(await c.ev("document.querySelector('.doc-mark').innerText")));
+  ok('HR có tab bản Trưởng phòng và nút tải về', await c.ev("!!document.querySelector('[data-doc=tp]') && !!document.querySelector('#downloadDoc')"));
+  await shot('02-xem-ban-luu');
+
+  // Tải file mẫu: hợp đồng lao động bản sạch
+  async function upload(file, type, dept, label) {
+    await go('hop-dong.html');
+    await c.file('#contractFile', [path.join(SAMPLE, file)]);
+    await c.ev(`(() => { $('#contractFile').trigger('change'); $('#cType').val('${type}').trigger('change'); $('#cDept').val('${dept}').trigger('change'); return 1 })()`);
+    const t = Date.now();
+    await click('[data-act=read]');
+    const done = await wait("!!document.querySelector('#maskOk')", 180000);
+    ok(`${label}: đọc xong`, done, ((Date.now() - t) / 1000).toFixed(0) + ' giây');
+    return done;
+  }
+  function compare(label, f, ans) {
+    const keys = ['no', 'code', 'name', 'dept', 'title', 'start', 'end', ...(ans.fields.type === 'cv' ? ['dob', 'phone', 'email'] : [])].filter(k => ans.fields[k]);
+    const wrong = keys.filter(k => !same(f[k], ans.fields[k]));
+    ok(`${label}: ${keys.length - wrong.length}/${keys.length} trường đúng`, wrong.length <= 1, wrong.map(k => `${k}: "${f[k]}" ≠ "${ans.fields[k]}"`).join('; '));
+    return wrong;
+  }
+
+  const labor = answers.find(a => a.file === 'NV-0031-labor.pdf');
+  if (await upload('sach/NV-0031-labor.pdf', 'labor', 'CNTT', 'HĐLĐ bản sạch')) {
+    await shot('03-kiem-tra-vung-che');
+    const found = await text('#uploadCard .alert');
+    ok('Tự che ảnh CCCD và lương', /ảnh CCCD/.test(found) && /mức lương/.test(found), found.split('\n')[0]);
+    // Che thêm dòng "Chức danh" ở bản Trưởng phòng: vùng bấm phải nằm đúng dòng chữ.
+    const before = await c.ev("document.querySelectorAll('.ocr-line.on').length");
+    const target = await c.ev(`(() => { const img = document.querySelectorAll('.ocr-stage img')[1].getBoundingClientRect();
+      const b = [...document.querySelectorAll('.ocr-line')].find(e => !e.classList.contains('on') && Math.abs(e.getBoundingClientRect().top - img.top - img.height * 0.16) < img.height * 0.03);
+      if (!b) return ''; b.click(); return b.dataset.line })()`);
+    await wait(`document.querySelectorAll('.ocr-line.on').length === ${before + 1}`, 10000);
+    ok('Bấm che thêm một dòng ở bản Trưởng phòng', !!target && await c.ev(`document.querySelectorAll('.ocr-line.on').length === ${before + 1}`), target);
+    await shot('03b-che-them');
+    await click('[data-act=send]');
+    ok('Chưa tick kiểm tra thì không tải lên', /Cần xác nhận/.test(await text('#notice')));
+    await click('#maskOk');
+    await click('[data-act=send]');
+    ok('Tải lên xong, sang màn rà soát', await wait("/chi-tiet-hop-dong/.test(location.pathname) && !!document.querySelector('#cf-no')", 30000));
+    const id = await c.ev("new URLSearchParams(location.search).get('id')");
+    const k = await state(`Contracts.find(s, '${id}')`);
+    ok('Hồ sơ mới ở bước rà soát, có 3 file', k && k.status === 'review' && k.files && k.files.goc && k.files.tp, id);
+    compare('HĐLĐ bản sạch', k.fields, labor);
+    await wait("(document.querySelector('#docImg img')||{}).naturalWidth > 500", 15000);
+    await shot('04-ra-soat');
+
+    // Gửi duyệt: CNTT → Trưởng phòng CNTT
+    await c.ev("document.querySelectorAll('[data-check]').forEach(e => e.checked = true)");
+    await click('[data-act=submit]');
+    await sleep(1500);
+    ok('HR xác nhận, chuyển Trưởng phòng', (await state(`Contracts.find(s, '${id}').status`)) === 'tp', await text('#notice'));
+
+    ok('TP CNTT đăng nhập', await login('tp.cntt@example.com'));
+    await go('chi-tiet-hop-dong.html?id=' + id);
+    ok('TP chỉ có bản che', await c.ev("!document.querySelector('[data-doc=luu]') && !document.querySelector('#downloadDoc')"));
+    ok('TP xem được bản che', await wait("(document.querySelector('#docImg img')||{}).naturalWidth > 500", 15000));
+    await shot('05-tp-xac-nhan');
+    await click('[data-act=approve]');
+    await sleep(1500);
+    ok('TP xác nhận, chuyển Giám đốc', (await state(`Contracts.find(s, '${id}').status`)) === 'gd');
+
+    ok('GĐ đăng nhập', await login('giamdoc@example.com'));
+    await go('chi-tiet-hop-dong.html?id=' + id);
+    await click('[data-act=approve]');
+    await sleep(1500);
+    ok('GĐ đồng ý, đã lưu kho', (await state(`Contracts.find(s, '${id}').status`)) === 'stored');
+  }
+
+  // CV bản scan: đọc chữ, gợi ý kỹ năng, che ngày sinh
+  ok('HR đăng nhập lại', await login('hr@example.com'));
+  const cv = answers.find(a => a.file === 'NV-0032-cv.pdf');
+  if (await upload('scan/NV-0032-cv.pdf', 'cv', 'Kinh doanh', 'CV bản scan')) {
+    const found = await text('#uploadCard .alert');
+    ok('CV scan: che CCCD và ngày sinh', /ảnh CCCD/.test(found) && /ngày sinh/.test(found), found.split('\n')[0]);
+    await click('#maskOk');
+    await click('[data-act=send]');
+    await wait("/chi-tiet-hop-dong/.test(location.pathname) && !!document.querySelector('#cf-no')", 30000);
+    const id = await c.ev("new URLSearchParams(location.search).get('id')");
+    const k = await state(`Contracts.find(s, '${id}')`);
+    compare('CV bản scan', k.fields, cv);
+    const hit = cv.skills.filter(n => (k.skills || []).includes(n));
+    ok('CV scan: gợi ý kỹ năng', hit.length >= cv.skills.length - 1, `${hit.length}/${cv.skills.length}: ${(k.skills || []).join(', ')}`);
+    ok('Có mục kỹ năng để tick', await c.ev("document.querySelectorAll('[data-skill]').length > 0"));
+    // Thêm kỹ năng viết sai: hệ thống hỏi lại
+    await c.ev("$('#skillInput').val('Exel'); 1");
+    await click('#skillAdd');
+    ok('Gõ "Exel" thì hỏi có phải Excel', /Có phải/.test(await text('#skillGuess')) && /Excel/.test(await text('#skillGuess')));
+    await shot('06-ky-nang');
+  }
+
+  // Các màn khác
+  await go('ky-nang.html?q=tieng anh');
+  ok('Tra kỹ năng không dấu ra người', await c.ev("document.querySelectorAll('#skillResult tbody tr td a').length > 0"), await text('#skillCount'));
+  await shot('07-tra-ky-nang');
+  await go('ho-so-nhan-vien.html?code=NV-0012');
+  ok('Hồ sơ cá nhân có kỹ năng', /Excel|SQL|JavaScript|Python|Git|React|Docker|Tiếng Anh/.test(await text('#profileSkills')));
+  await go('kho-hop-dong.html');
+  ok('Kho hồ sơ mở được', /Kho hồ sơ/.test(await text('#main')));
+
+  ok('TP Kinh doanh đăng nhập', await login('tp.kinhdoanh@example.com'));
+  await go('ho-so-nhan-vien.html?code=NV-0012');
+  ok('TP khác phòng không xem được NV-0012', /Không có quyền/.test(await text('#main')));
+  await go('ky-nang.html');
+  ok('TP chỉ thấy kỹ năng phòng mình', await c.ev("[...document.querySelectorAll('#skillResult tbody tr')].every(r => /Kinh doanh|Không có/.test(r.innerText))"));
+
+  ok('Admin đăng nhập', await login('admin@example.com'));
+  ok('Admin vào màn tài khoản', /tai-khoan/.test(await c.ev('location.pathname')));
+  await click('[data-view=audit]');
+  const log = await text('#main');
+  ok('Nhật ký có lượt xem file và đăng nhập', /Xem bản lưu/.test(log) && /Đăng nhập/.test(log));
+  await shot('08-nhat-ky');
+} catch (e) {
+  fail++;
+  console.log('ABORT', e.message);
+}
+console.log('Lỗi trên trang:', [...new Set(c.errors)].slice(0, 10));
+console.log(`\n${pass} ok, ${fail} lỗi`);
+await c.close();
+process.exit(fail ? 1 : 0);

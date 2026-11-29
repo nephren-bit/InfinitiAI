@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>Ứng tuyển</title>
+    <link rel="icon" href="data:,">
+    <link href="../vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css?family=Nunito:400,600,700,800&amp;subset=vietnamese&amp;display=swap" rel="stylesheet">
+    <link href="../css/sb-admin-2.min.css" rel="stylesheet">
+    <link href="assets/app.css" rel="stylesheet">
+</head>
+
+<body class="bg-gradient-primary">
+    <main class="container">
+        <div class="row justify-content-center">
+            <div class="col-xl-10 col-lg-12 col-md-9">
+                <div class="card o-hidden border-0 shadow-lg my-5">
+                    <div class="card-body p-0">
+                        <div class="row">
+                            <div class="col-lg-5 d-none d-lg-flex align-items-center bg-gray-100 p-5">
+                                <img src="../img/undraw_posting_photo.svg" class="img-fluid" alt="">
+                            </div>
+                            <div class="col-lg-7">
+                                <div class="p-4 p-sm-5" id="applyBody">
+                                    <form class="user" id="applyForm" hidden>
+                                        <div class="text-center mb-4">
+                                            <div class="text-xs font-weight-bold text-primary text-uppercase mb-2">Ứng tuyển</div>
+                                            <h1 class="h4 text-gray-900" id="jobTitle"></h1>
+                                            <p class="small mb-0" id="jobMeta"></p>
+                                        </div>
+                                        <label class="drop-zone" id="drop">
+                                            <input type="file" id="cvFile" accept=".pdf,.jpg,.jpeg,.png">
+                                            <i class="fas fa-cloud-upload-alt fa-3x text-gray-300 mb-3" aria-hidden="true"></i>
+                                            <span class="d-block font-weight-bold text-primary" id="fileName">Kéo thả CV vào đây hoặc bấm để chọn file</span>
+                                            <span class="d-block small mt-2">PDF, JPG, PNG · tối đa 10 MB</span>
+                                            <span class="d-block small">Nhớ có số điện thoại hoặc email trong CV</span>
+                                        </label>
+                                        <div class="custom-control custom-checkbox small my-3">
+                                            <input type="checkbox" class="custom-control-input" id="consent">
+                                            <label class="custom-control-label" for="consent">Tôi đồng ý cho xử lý dữ liệu cá nhân, bao gồm phân tích bằng AI</label>
+                                        </div>
+                                        <div class="alert alert-danger small" id="error" role="alert" hidden></div>
+                                        <button class="btn btn-primary btn-user btn-block" type="submit">Gửi CV</button>
+                                        <p class="text-center small mt-3 mb-0">Bản prototype: file không được tải lên máy chủ. Vui lòng dùng CV giả.</p>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+    <script src="../vendor/jquery/jquery.min.js"></script>
+    <script src="../vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script src="assets/contract-rules.js"></script>
+    <script src="assets/store.js"></script>
+    <script src="assets/apply.js"></script>
+</body>
+
+</html>
