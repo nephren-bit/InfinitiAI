@@ -1,69 +1,89 @@
-# [Start Bootstrap - SB Admin 2](https://startbootstrap.com/theme/sb-admin-2/)
+# InfinitiAI · Hồ sơ nhân viên
 
-[SB Admin 2](https://startbootstrap.com/theme/sb-admin-2/) is an open source admin dashboard theme for [Bootstrap](https://getbootstrap.com/) created by [Start Bootstrap](https://startbootstrap.com/).
+Ứng dụng web lưu trữ hồ sơ nhân viên cho doanh nghiệp vừa và nhỏ. HR tải giấy tờ lên, máy đọc chữ và tự điền form, ảnh CCCD được che. Hồ sơ đi qua Trưởng phòng và Giám đốc duyệt rồi mới vào kho.
 
-For the legacy Bootstrap 3 version of this theme, you can view the [last stable release](https://github.com/StartBootstrap/startbootstrap-sb-admin-2/releases/tag/v3.3.7%2B1) of SB Admin 2 for Bootstrap 3.
+Bản thử nghiệm cho AI Buildathon. **Toàn bộ dữ liệu là dữ liệu giả.**
 
-## Preview
+- Bản chạy thử: https://ho-so-nhan-vien-two.vercel.app
+- Danh sách chức năng: xem bảng [Chức năng chính](#chức-năng-chính) bên dưới.
 
-[![SB Admin 2 Preview](https://assets.startbootstrap.com/img/screenshots/themes/sb-admin-2.png)](https://startbootstrap.github.io/startbootstrap-sb-admin-2/)
+## Tài khoản demo
 
-**[Launch Live Preview](https://startbootstrap.github.io/startbootstrap-sb-admin-2/)**
+Mật khẩu chung: `Demo@2026`. Màn đăng nhập có nút điền sẵn cho từng vai trò.
 
-## Status
+| Vai trò | Email | Làm được gì |
+|---|---|---|
+| HR | `hr@example.com` | Tải hồ sơ, rà soát form, tick kỹ năng, gửi duyệt |
+| Trưởng phòng Kinh doanh | `tp.kinhdoanh@example.com` | Xác nhận hoặc trả lại hồ sơ của phòng mình |
+| Trưởng phòng Kế toán | `tp.ketoan@example.com` | Như trên, phòng Kế toán |
+| Trưởng phòng CNTT | `tp.cntt@example.com` | Như trên, phòng CNTT |
+| Trưởng phòng Hành chính-HR | `tp.hanhchinh@example.com` | Như trên, phòng Hành chính-HR |
+| Giám đốc | `giamdoc@example.com` | Duyệt lưu kho, duyệt cấp quyền |
+| Admin kỹ thuật | `admin@example.com` | Quản lý tài khoản, xem nhật ký; không xem hồ sơ |
 
-[![GitHub license](https://img.shields.io/badge/license-MIT-blue.svg)](https://raw.githubusercontent.com/StartBootstrap/startbootstrap-sb-admin-2/master/LICENSE)
-[![npm version](https://img.shields.io/npm/v/startbootstrap-sb-admin-2.svg)](https://www.npmjs.com/package/startbootstrap-sb-admin-2)
-[![Build Status](https://travis-ci.org/StartBootstrap/startbootstrap-sb-admin-2.svg?branch=master)](https://travis-ci.org/StartBootstrap/startbootstrap-sb-admin-2)
-[![dependencies Status](https://david-dm.org/StartBootstrap/startbootstrap-sb-admin-2/status.svg)](https://david-dm.org/StartBootstrap/startbootstrap-sb-admin-2)
-[![devDependencies Status](https://david-dm.org/StartBootstrap/startbootstrap-sb-admin-2/dev-status.svg)](https://david-dm.org/StartBootstrap/startbootstrap-sb-admin-2?type=dev)
+## Chức năng chính
 
-## Download and Installation
+| Nhóm | Nội dung |
+|---|---|
+| Tải hồ sơ | Đọc chữ tiếng Việt ngay trên trình duyệt (Tesseract.js). Tự điền form cho hợp đồng thử việc, hợp đồng lao động, CV, giấy khám sức khỏe, bằng cấp |
+| Che dữ liệu | Tự che ảnh CCCD. File gốc chưa che chỉ được ghi vào kho khóa, không ai mở lại qua app |
+| Duyệt | Rà soát (HR) → Trưởng phòng → Giám đốc → Lưu kho. Comment theo từng ô; trả lại thì HR tải bản mới (v2, v3…) |
+| Kho | Xem theo phòng ban, loại hồ sơ hoặc theo người. Tìm không cần dấu. Cảnh báo hồ sơ sắp hết hạn |
+| Hồ sơ cá nhân | Tự ghép từ hồ sơ đã lưu kho: thông tin cơ bản, liên hệ, giấy tờ còn thiếu, kỹ năng, mốc thời gian |
+| Kỹ năng | Gợi ý từ CV và bằng cấp theo danh mục có từ đồng nghĩa. Tra cứu ai có kỹ năng gì |
+| Bảo mật | Phân quyền trên máy chủ (Postgres RLS). Link xem file hết hạn sau 5 phút. Chữ chìm tên người xem. Mọi lượt xem, tải đều ghi nhật ký |
 
-To begin using this template, choose one of the following options to get started:
+## Cấu trúc thư mục
 
-* [Download the latest release on Start Bootstrap](https://startbootstrap.com/theme/sb-admin-2/)
-* Install via npm: `npm i startbootstrap-sb-admin-2`
-* Clone the repo: `git clone https://github.com/StartBootstrap/startbootstrap-sb-admin-2.git`
-* [Fork, Clone, or Download on GitHub](https://github.com/StartBootstrap/startbootstrap-sb-admin-2)
+| Thư mục | Nội dung |
+|---|---|
+| `app/` | Frontend: các trang HTML và `app/assets/*.js` |
+| `app/assets/config.js` | Địa chỉ Supabase và anon key (khóa công khai) |
+| `app/du-lieu-mau/` | 25 hồ sơ giả để thử tải lên, mỗi hồ sơ có bản sạch và bản scan, kèm đáp án |
+| `supabase/migrations/` | Backend: bảng, hàm, trigger, phân quyền RLS, 3 kho file |
+| `supabase/seed.sql` | Dữ liệu demo cho Supabase chạy trên máy |
+| `supabase/cai-dat-cloud.sql` | Lược đồ và dữ liệu demo gộp thành một file, để dán vào SQL Editor trên cloud |
+| `tools/` | Sinh dữ liệu mẫu, tải file mẫu lên, kiểm tra phân quyền (`check-rls.mjs`), test toàn bộ luồng trên Chrome (`e2e.mjs`) |
+| `vendor/`, `css/`, `js/`, `img/` | Giao diện SB Admin 2 |
 
-## Usage
+## Cài đặt
 
-After installation, run `npm install` and then run `npm start` which will open up a preview of the template in your default browser, watch for changes to core template files, and live reload the browser when changes are saved. You can view the `gulpfile.js` to see which tasks are included with the dev environment.
+Chi tiết từng bước nằm trong [HUONG-DAN-TRIEN-KHAI.md](HUONG-DAN-TRIEN-KHAI.md). Tóm tắt:
 
-### Gulp Tasks
+**Trên cloud**
+1. Tạo project Supabase.
+2. Chạy `supabase/cai-dat-cloud.sql` trong SQL Editor.
+3. Điền Project URL và anon key vào `app/assets/config.js`.
+4. Chạy các lệnh sau để tải file mẫu lên và kiểm tra phân quyền:
+   ```
+   cd tools
+   npm install
+   node build-seed.mjs
+   node upload-seed-files.mjs
+   node check-rls.mjs
+   ```
+5. Deploy thư mục gốc lên Vercel dưới dạng trang tĩnh, không cần bước build.
 
-* `gulp` the default task that builds everything
-* `gulp watch` browserSync opens the project in your default browser and live reloads when changes are made
-* `gulp css` compiles SCSS files into CSS and minifies the compiled CSS
-* `gulp js` minifies the themes JS file
-* `gulp vendor` copies dependencies from node_modules to the vendor directory
+**Trên máy** (cần Docker):
+```
+npx supabase@2 start
+npx supabase@2 db reset
+node tools/upload-seed-files.mjs
+python -m http.server 5500 --bind 127.0.0.1
+```
+Sau đó mở http://127.0.0.1:5500/app/.
 
-You must have npm installed globally in order to use this build environment. This theme was built using node v11.6.0 and the Gulp CLI v2.0.1. If Gulp is not running properly after running `npm install`, you may need to update node and/or the Gulp CLI locally.
+Không bao giờ đặt khóa `service_role` vào `config.js` hay vào repo.
 
-## Bugs and Issues
+## Công nghệ
 
-Have a bug or an issue with this template? [Open a new issue](https://github.com/StartBootstrap/startbootstrap-sb-admin-2/issues) here on GitHub or leave a comment on the [template overview page at Start Bootstrap](https://startbootstrap.com/theme/sb-admin-2/).
+- HTML, jQuery, Bootstrap 4 (giao diện [SB Admin 2](https://github.com/StartBootstrap/startbootstrap-sb-admin-2), giấy phép MIT).
+- Supabase: Postgres, Auth, Storage, RLS.
+- Tesseract.js 5 và pdf.js để đọc chữ trên trình duyệt.
+- Vercel để chạy trang tĩnh.
 
-## About
+## Giới hạn hiện tại
 
-Start Bootstrap is an open source library of free Bootstrap templates and themes. All of the free templates and themes on Start Bootstrap are released under the MIT license, which means you can use them for any purpose, even for commercial projects.
-
-* <https://startbootstrap.com>
-* <https://twitter.com/SBootstrap>
-
-Start Bootstrap was created by and is maintained by **[David Miller](https://davidmiller.io/)**.
-
-* <https://davidmiller.io>
-* <https://twitter.com/davidmillerhere>
-* <https://github.com/davidtmiller>
-
-Start Bootstrap is based on the [Bootstrap](https://getbootstrap.com/) framework created by [Mark Otto](https://twitter.com/mdo) and [Jacob Thorton](https://twitter.com/fat).
-
-## Copyright and License
-
-Copyright 2013-2021 Start Bootstrap LLC. Code released under the [MIT](https://github.com/StartBootstrap/startbootstrap-resume/blob/master/LICENSE) license.
-
-
-
-chạy tổng tại file tables.html  
+- Quy tắc đọc chữ viết theo mẫu giấy tờ giả; giấy tờ thật có bố cục khác sẽ cần thêm quy tắc. Không đọc chữ viết tay.
+- Nút gửi link đặt lại mật khẩu mới mô phỏng, chưa gửi email thật.
+- Phân hệ tuyển dụng vẫn còn trong code nhưng đang tắt khỏi menu.
