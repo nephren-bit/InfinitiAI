@@ -96,7 +96,7 @@
   // Link xem file có hạn 5 phút; mỗi lần cấp link được ghi nhật ký (88A). Bản gốc không bao giờ cấp link.
   var links = {};
   function fileUrl(k, copy) {
-    var bucket = copy === 'luu' ? 'ban-luu' : 'ban-tp';
+    var bucket = 'ban-luu';
     var p = k.files && k.files[copy];
     if (!p) return Promise.reject(new Error('Hồ sơ chưa có file.'));
     var key = bucket + '/' + p, hit = links[key];
@@ -104,7 +104,7 @@
     return db.storage.from(bucket).createSignedUrl(p, LINK_SECONDS).then(function (r) {
       if (r.error) throw r.error;
       links[key] = { url: r.data.signedUrl, until: Date.now() + (LINK_SECONDS - 30) * 1000 };
-      audit('Xem ' + (copy === 'luu' ? 'bản lưu' : 'bản Trưởng phòng') + ' ' + k.id);
+      audit('Xem bản che CCCD ' + k.id);
       return r.data.signedUrl;
     });
   }

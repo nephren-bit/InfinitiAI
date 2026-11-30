@@ -257,9 +257,9 @@
     return { page: page, x: box.x0 - pad, y: box.y0 - pad, w: box.x1 - box.x0 + 2 * pad, h: box.y1 - box.y0 + 2 * pad };
   }
 
-  // Bản lưu: che ảnh CCCD. Bản Trưởng phòng: che thêm dòng lương, ngày sinh và các dòng HR chọn thêm.
+  // Chỉ che ảnh CCCD (98A). Một bản che duy nhất cho HR, Trưởng phòng, Giám đốc.
   function plan(res, type) {
-    var luu = [], warnings = [], salary = [], dob = [], idFound = false;
+    var luu = [], warnings = [], idFound = false;
     res.pages.forEach(function (p, pi) {
       var W = p.canvas.width, H = p.canvas.height;
       var head = -1;
@@ -271,12 +271,6 @@
         var bottom = Math.max(top + H * 0.25, below.length ? Math.max.apply(null, below.map(function (l) { return l.box.y1; })) + H * 0.04 : 0);
         luu.push({ page: pi, x: W * 0.05, y: top, w: W * 0.9, h: Math.min(bottom, H * 0.92) - top, kind: 'id' });
       }
-      p.lines.forEach(function (l, li) {
-        if (head >= 0 && li > head) return;
-        var t = plain(l.text);
-        if (/muc luong|tien luong|luong co ban|luong:/.test(t)) salary.push({ page: pi, index: li });
-        if (/ngay sinh|sinh ngay/.test(t)) dob.push({ page: pi, index: li });
-      });
     });
     if (C.WITH_ID.indexOf(type) >= 0 && !idFound) {
       if (res.pages.length > 1) {
@@ -286,8 +280,7 @@
         warnings.push('Loại hồ sơ này thường kèm ảnh CCCD nhưng không thấy trang CCCD trong file.');
       }
     }
-    if (C.PAID.indexOf(type) >= 0 && !salary.length) warnings.push('Không tìm thấy dòng lương. Hãy bấm vào dòng chứa lương ở bản Trưởng phòng để che.');
-    return { luu: luu, tpLines: salary.concat(dob), warnings: warnings, found: { id: idFound, salary: salary.length, dob: dob.length } };
+    return { luu: luu, warnings: warnings, found: { id: idFound } };
   }
 
   function lineRect(res, ref) { var l = res.pages[ref.page].lines[ref.index]; return rect(l.box, ref.page); }

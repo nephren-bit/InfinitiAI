@@ -26,9 +26,9 @@ const records = base.contracts.map(k => {
   const r = JSON.parse(JSON.stringify(k));
   if (r.status === 'mask') r.status = 'review';
   delete r.simulated;
-  r.files = {luu: r.id + '/luu.jpg', tp: r.id + '/tp.jpg', goc: r.id + '/goc.pdf'};
+  r.files = {luu: r.id + '/luu.jpg', goc: r.id + '/goc.pdf'};
   r.skills = skillsOf(r.fields);
-  r.log = [{at: r.log[0].at, who: 'Hành chính-HR', text: 'Tải hồ sơ v1, đã che ảnh CCCD (bản lưu) và lương, ngày sinh (bản Trưởng phòng)'}];
+  r.log = [{at: r.log[0].at, who: 'Hành chính-HR', text: 'Tải hồ sơ v1, đã che ảnh CCCD'}];
   return r;
 });
 const byId = Object.fromEntries(records.map(r => [r.id, r]));
@@ -87,10 +87,8 @@ for (const r of records) {
   fs.mkdirSync(dir, {recursive: true});
   await render(r, '', parentNoOf(r));
   fs.writeFileSync(path.join(dir, 'goc.pdf'), await c.pdf());
-  for (const m of ['luu', 'tp']) {
-    await render(r, m, parentNoOf(r));
-    fs.writeFileSync(path.join(dir, m + '.jpg'), await c.shot('jpeg', 80));
-  }
+  await render(r, 'luu', parentNoOf(r));
+  fs.writeFileSync(path.join(dir, 'luu.jpg'), await c.shot('jpeg', 80));
 }
 console.log('seed files:', records.length);
 

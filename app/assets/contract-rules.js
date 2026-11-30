@@ -1,6 +1,6 @@
 /* Luật nghiệp vụ và dữ liệu giả của phần Hồ sơ nhân viên (lưu trữ, không có bước ký).
    Không lưu trường lương hay ảnh CCCD: hai thông tin này chỉ có trên file gốc.
-   Ảnh CCCD bị che với mọi người, lương chỉ bị che khi Trưởng phòng xem (55, 63B). */
+   Ảnh CCCD bị che với mọi người; các thông tin khác không che (98A, 100B). */
 (function (window) {
   'use strict';
 
@@ -75,8 +75,8 @@
     return true;
   }
 
-  // 67A: Trưởng phòng không thấy ngày sinh.
-  function hidden(s, key) { return s.role === 'tp' && key === 'dob'; }
+  // 100B: không còn trường nào bị ẩn theo vai trò.
+  function hidden() { return false; }
 
   function text(s, key, value) {
     if (hidden(s, key)) return '';

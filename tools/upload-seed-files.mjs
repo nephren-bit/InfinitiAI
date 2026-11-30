@@ -6,7 +6,7 @@ import {as, ROOT} from './supa.mjs';
 
 const DIR = path.join(ROOT, 'tools', 'out', 'seed-files');
 const hr = await as('hr@example.com');
-const map = {'goc.pdf': ['ban-goc', 'application/pdf'], 'luu.jpg': ['ban-luu', 'image/jpeg'], 'tp.jpg': ['ban-tp', 'image/jpeg']};
+const map = {'goc.pdf': ['ban-goc', 'application/pdf'], 'luu.jpg': ['ban-luu', 'image/jpeg']};
 let done = 0, skipped = 0;
 for (const id of fs.readdirSync(DIR)) {
   for (const [name, [bucket, type]] of Object.entries(map)) {

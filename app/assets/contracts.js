@@ -1,5 +1,5 @@
 /* Màn Hồ sơ nhân viên: tải hồ sơ và theo dõi.
-   Luồng tải: chọn file → đọc chữ trên máy HR → quy tắc điền form → tạo 2 bản che → HR kiểm tra vùng che → tải lên.
+   Luồng tải: chọn file → đọc chữ trên máy HR → quy tắc điền form → tạo bản che ảnh CCCD → HR kiểm tra vùng che → tải lên.
    File gốc chưa che vào kho khóa, app không mở lại được. */
 (function ($) {
   'use strict';
@@ -40,36 +40,22 @@
       '<p class="small mb-0">' + esc(job.file.name) + ' · ' + esc(C.TYPES[job.type]) + '</p>';
   }
 
-  // Ảnh xem trước; ở bản Trưởng phòng, mỗi dòng chữ là một vùng bấm để che hoặc bỏ che.
-  function preview(copy) {
-    var img = job[copy], lines = '';
-    if (copy === 'tp') {
-      job.result.pages.forEach(function (p, pi) {
-        p.lines.forEach(function (l, li) {
-          var key = pi + ':' + li, on = job.tpLines.indexOf(key) >= 0;
-          var r = OCR.lineRect(job.result, { page: pi, index: li });
-          lines += '<button type="button" class="ocr-line' + (on ? ' on' : '') + '" data-line="' + key + '" title="' + (on ? 'Bỏ che dòng này' : 'Che dòng này') + '" aria-pressed="' + on + '" style="left:' +
-            (r.x / img.width * 100) + '%;top:' + ((img.offsets[pi] + r.y) / img.height * 100) + '%;width:' + (r.w / img.width * 100) + '%;height:' + (r.h / img.height * 100) + '%"></button>';
-        });
-      });
-    }
-    return '<div class="doc-view p-2"><div class="ocr-preview"><div class="ocr-stage"><img src="' + img.url + '" alt="Xem trước ' + (copy === 'luu' ? 'bản lưu' : 'bản Trưởng phòng') + '">' + lines + '</div></div></div>';
+  // Ảnh xem trước bản che (chỉ che ảnh CCCD).
+  function preview() {
+    return '<div class="doc-view p-2"><div class="ocr-preview"><div class="ocr-stage"><img src="' + job.luu.url + '" alt="Xem trước bản che"></div></div></div>';
   }
 
   function checkStep() {
     var x = job.extracted, p = job.plan, found = [];
     if (p.found.id) found.push('ảnh CCCD');
-    if (p.found.salary) found.push('mức lương (' + p.found.salary + ' dòng)');
-    if (p.found.dob) found.push('ngày sinh');
     var notes = p.warnings.concat(x.notes);
     return '<div class="alert alert-' + (notes.length ? 'warning' : 'info') + ' small">' +
         '<b>Đã đọc ' + job.result.pages.length + ' trang</b>, độ tin cậy trung bình ' + x.confidence + '%. Đã tự che: ' + (found.join(', ') || 'chưa tìm thấy vùng nào') + '.' +
         (job.result.skipped ? '<br>File dài hơn 4 trang, chỉ đọc 4 trang đầu.' : '') +
         notes.map(function (n) { return '<br>' + UI.icon('exclamation-triangle', 'mr-1') + esc(n); }).join('') + '</div>' +
-      '<div class="row"><div class="col-lg-6"><h3 class="h6 font-weight-bold">Bản lưu · HR, Giám đốc xem</h3><p class="small">Che ảnh CCCD.</p>' + preview('luu') + '</div>' +
-        '<div class="col-lg-6"><h3 class="h6 font-weight-bold mt-3 mt-lg-0">Bản Trưởng phòng</h3><p class="small">Che thêm lương và ngày sinh. Bấm vào một dòng để che hoặc bỏ che.</p>' + preview('tp') + '</div></div>' +
+      '<div class="row"><div class="col-lg-8"><h3 class="h6 font-weight-bold">Bản che · HR, Trưởng phòng, Giám đốc xem</h3><p class="small">Che ảnh CCCD. File gốc chưa che vào kho khóa.</p>' + preview() + '</div></div>' +
       '<div class="custom-control custom-checkbox mt-3"><input class="custom-control-input" type="checkbox" id="maskOk">' +
-        '<label class="custom-control-label" for="maskOk">Đã kiểm tra: ảnh CCCD đã che ở cả hai bản; lương, ngày sinh không lộ ở bản Trưởng phòng</label></div>' +
+        '<label class="custom-control-label" for="maskOk">Đã kiểm tra: ảnh CCCD đã được che</label></div>' +
       '<div class="text-right mt-2">' + UI.button('again', 'Chọn file khác', 'secondary', 'redo') + UI.button('send', job.sending ? 'Đang tải lên…' : 'Tải lên', 'success', 'upload', job.sending ? 'disabled' : '') + '</div>';
   }
 
@@ -128,17 +114,10 @@
   }
 
   function makeCopies() {
-    var luu = job.plan.luu;
-    var tp = luu.concat(job.tpLines.map(function (key) {
-      var p = key.split(':');
-      return OCR.lineRect(job.result, { page: Number(p[0]), index: Number(p[1]) });
-    }));
-    return Promise.all([OCR.render(job.result, luu), OCR.render(job.result, tp)]).then(function (r) {
-      [job.luu, job.tp].forEach(function (old) { if (old) URL.revokeObjectURL(old.url); });
-      r[0].url = URL.createObjectURL(r[0].blob);
-      r[1].url = URL.createObjectURL(r[1].blob);
-      job.luu = r[0];
-      job.tp = r[1];
+    return OCR.render(job.result, job.plan.luu).then(function (r) {
+      if (job.luu) URL.revokeObjectURL(job.luu.url);
+      r.url = URL.createObjectURL(r.blob);
+      job.luu = r;
     });
   }
 
@@ -160,7 +139,6 @@
       job.result = result;
       job.extracted = OCR.extract(result, job.type, job.dept, s);
       job.plan = OCR.plan(result, job.type);
-      job.tpLines = job.plan.tpLines.map(function (r) { return r.page + ':' + r.index; });
       return makeCopies();
     }).then(function () {
       job.step = 'check';
@@ -179,16 +157,15 @@
     var version = old ? old.version + 1 : 1;
     var dir = id + '/' + (version > 1 ? 'v' + version + '/' : '');
     var ext = (job.file.name.match(/\.(pdf|jpe?g|png)$/i) || ['', 'pdf'])[1].toLowerCase();
-    var files = { goc: dir + 'goc.' + ext, luu: dir + 'luu.jpg', tp: dir + 'tp.jpg' };
+    var files = { goc: dir + 'goc.' + ext, luu: dir + 'luu.jpg' };
     job.sending = true;
     redrawUpload();
 
     Backend.upload('ban-goc', files.goc, job.file, job.file.type || 'application/octet-stream')
       .then(function () { return Backend.upload('ban-luu', files.luu, job.luu.blob, 'image/jpeg'); })
-      .then(function () { return Backend.upload('ban-tp', files.tp, job.tp.blob, 'image/jpeg'); })
       .then(function () {
         var now = new Date().toISOString(), fields = $.extend({}, x.fields, { dept: x.fields.dept || job.dept });
-        var text = 'Tải hồ sơ v' + version + ': đọc chữ trên máy HR, che ảnh CCCD (bản lưu), lương và ngày sinh (bản Trưởng phòng)';
+        var text = 'Tải hồ sơ v' + version + ': đọc chữ trên máy HR, che ảnh CCCD';
         var done = app.commit(old ? 'Đã tải bản mới v' + version + ', hồ sơ quay lại bước rà soát' : 'Đã tải hồ sơ, mời rà soát form', function (st) {
           if (st.role !== 'hr') return false;
           if (old) {
@@ -235,11 +212,6 @@
     .on('dragover', '#drop', function (e) { e.preventDefault(); $(this).addClass('over'); })
     .on('dragleave', '#drop', function () { $(this).removeClass('over'); })
     .on('drop', '#drop', function (e) { e.preventDefault(); $(this).removeClass('over'); choose(e.originalEvent.dataTransfer.files[0]); })
-    .on('click', '[data-line]', function () {
-      var key = String($(this).data('line')), i = job.tpLines.indexOf(key);
-      if (i < 0) job.tpLines.push(key); else job.tpLines.splice(i, 1);
-      makeCopies().then(function () { redrawUpload(); UI.toast(i < 0 ? 'Đã che thêm một dòng ở bản Trưởng phòng' : 'Đã bỏ che một dòng', 'info'); });
-    })
     .on('click', '[data-act]', function () {
       var act = $(this).data('act');
       if (act === 'read') startRead();

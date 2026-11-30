@@ -79,8 +79,8 @@ h1 { margin: 44px 0 6px; text-align: center; font-size: 25px; letter-spacing: .5
 .photo { width: 120px; height: 160px; background: #b9c4cf; border: 1px solid #889; display: flex; align-items: center; justify-content: center; font: 13px Arial }
 .card .t { font: 700 16px Arial; margin-bottom: 10px }
 .card p { margin: 0 0 6px; font-size: 16px }
-.mask-luu .m-id, .mask-tp .m-id, .mask-tp .m-pay, .mask-tp .m-dob { background: #000 !important; color: #000 !important; border-color: #000 }
-.mask-luu .m-id *, .mask-tp .m-id * { visibility: hidden }
+.mask-luu .m-id { background: #000 !important; color: #000 !important; border-color: #000 }
+.mask-luu .m-id * { visibility: hidden }
 `;
 
 function page(inner, foot) {

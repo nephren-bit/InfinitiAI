@@ -25,10 +25,9 @@
     degree: 'Xếp loại tốt nghiệp: Khá. Hình thức đào tạo: Chính quy.'
   };
 
-  // File gốc (HR, Giám đốc) vẫn che ảnh CCCD; bản che (Trưởng phòng) che thêm lương và ngày sinh.
-  // Bản che không đưa giá trị thật vào HTML, chỉ vẽ vệt đen.
+  // Chỉ che ảnh CCCD với mọi người (98A); các dòng HR chọn che thêm thì vẽ vệt đen ở bản che.
   function paper(original) {
-    var d = k.doc, type = d.type, locked = '<span class="redacted" aria-label="Đã che"></span>';
+    var d = k.doc, type = d.type;
     function span(key) { return '<span data-src="' + key + '">' + (esc(C.text({ role: 'hr', contracts: s.contracts }, key, d[key])) || '—') + '</span>'; }
 
     var rows = [
@@ -37,14 +36,14 @@
       ['dept', 'Phòng ban: ' + span('dept')],
       ['title', 'Chức danh: ' + span('title')]];
     if (type === 'cv') {
-      rows.push(['dob', 'Ngày sinh: ' + (original ? span('dob') : locked), !original]);
+      rows.push(['dob', 'Ngày sinh: ' + span('dob')]);
       rows.push(['phone', 'Điện thoại: ' + span('phone')]);
       rows.push(['email', 'Email: ' + span('email')]);
     }
     rows.push(['term', C.undated(type) ? (type === 'cv' ? 'Ngày lập: ' : 'Ngày cấp: ') + span('start')
       : 'Hiệu lực: từ ' + span('start') + (d.end ? ' đến ' + span('end') : ', không xác định thời hạn')]);
     if (type === 'annex') rows.push(['parent', 'Kèm theo hợp đồng: ' + span('parent')]);
-    if (C.PAID.indexOf(type) >= 0) rows.push(['pay', 'Mức lương: ' + (original ? '15.000.000 đồng/tháng (số giả)' : locked), true]);
+    if (C.PAID.indexOf(type) >= 0) rows.push(['pay', 'Mức lương: 15.000.000 đồng/tháng (số giả)']);
     rows.push(['terms', BODY[type]]);
 
     var canMask = checkingMask() && !original;
@@ -63,7 +62,7 @@
       '<p class="text-center mt-4 mb-0 small">BẢN LƯU TRỮ v' + k.version + '</p></div>';
   }
 
-  function copies() { return canOriginal() ? [['luu', 'Bản lưu'], ['tp', 'Bản Trưởng phòng']] : [['tp', 'Bản che']]; }
+  function copies() { return [['luu', 'Bản che CCCD']]; }
   function shownCopy() { return copies().some(function (c) { return c[0] === view; }) ? view : copies()[0][0]; }
 
   function mark() {
@@ -76,7 +75,7 @@
     box.html('<p class="text-center small py-5 mb-0">Đang lấy link xem…</p>');
     Backend.fileUrl(k, copy).then(function (url) {
       if (shownCopy() !== copy) return;
-      box.html('<img src="' + esc(url) + '" alt="' + (copy === 'luu' ? 'Bản lưu' : 'Bản Trưởng phòng') + ' của ' + k.id + '">' + mark());
+      box.html('<img src="' + esc(url) + '" alt="' + 'Bản che CCCD của ' + k.id + '">' + mark());
     }).catch(function (e) {
       box.html('<p class="text-center text-danger small py-5 mb-0">Không lấy được file: ' + esc(Backend.message(e)) + '</p>');
     });
@@ -109,11 +108,11 @@
       c.toBlob(function (blob) {
         var a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = k.id + '-' + (copy === 'luu' ? 'ban-luu' : 'ban-truong-phong') + '.jpg';
+        a.download = k.id + '-ban-che-cccd.jpg';
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
       }, 'image/jpeg', 0.9);
-      Backend.audit('Tải về ' + (copy === 'luu' ? 'bản lưu' : 'bản Trưởng phòng') + ' ' + k.id + ' (có chữ chìm)');
+      Backend.audit('Tải về bản che CCCD ' + k.id + ' (có chữ chìm)');
       UI.toast('Đã tải về, file có chữ chìm tên bạn.');
     }).catch(function (e) { UI.toast(Backend.message(e), 'danger'); });
   }
@@ -126,16 +125,15 @@
           return '<li class="nav-item"><a href="#" class="nav-link py-1' + (t[0] === cur ? ' active' : '') + '" data-doc="' + t[0] + '">' + t[1] + '</a></li>';
         }).join('') + '</ul>' + (canOriginal() ? '<button type="button" class="btn btn-sm btn-outline-primary" id="downloadDoc">' + icon('download', 'mr-1') + 'Tải về</button>' : '') + '</div>' +
         '<div class="doc-view p-2"><div class="doc-img" id="docImg"></div></div>' +
-        '<div class="small mt-2 text-break">' + (canOriginal() ? 'Bản lưu che ảnh CCCD; bản Trưởng phòng che thêm lương, ngày sinh. ' : 'Lương, ngày sinh, ảnh CCCD đã che. ') +
+        '<div class="small mt-2 text-break">' + 'Ảnh CCCD đã che. ' +
           'Link xem do máy chủ cấp, hết hạn sau 5 phút, mỗi lần mở đều ghi nhật ký. File gốc chưa che nằm trong kho khóa, không mở trong app.</div>');
     }
     var shown = !canOriginal() ? 'masked' : view || (checkingMask() ? 'masked' : 'original');
     return UI.card('Tài liệu · v' + k.version,
-      '<ul class="nav nav-pills mb-3">' + (canOriginal() ? [['original', 'File gốc'], ['masked', 'Bản Trưởng phòng xem']] : [['masked', 'Bản che']]).map(function (t) {
+      '<ul class="nav nav-pills mb-3">' + (canOriginal() ? [['original', 'File gốc'], ['masked', 'Bản che']] : [['masked', 'Bản che']]).map(function (t) {
         return '<li class="nav-item"><a href="#" class="nav-link py-1' + (t[0] === shown ? ' active' : '') + '" data-doc="' + t[0] + '">' + t[1] + '</a></li>';
       }).join('') + '</ul><div class="doc-view" id="docView">' + paper(shown === 'original') + '</div>' +
-      '<div class="small mt-2 text-break">' + (canOriginal() ? esc(k.file) + ' · ảnh CCCD luôn bị che, lương chỉ che ở bản Trưởng phòng xem.'
-        : 'Bản che của ' + k.id + '. Lương và ngày sinh do HR, Giám đốc kiểm tra.') + '</div>');
+      '<div class="small mt-2 text-break">' + (canOriginal() ? esc(k.file) + ' · ' : 'Bản che của ' + k.id + '. ') + 'Ảnh CCCD luôn bị che.' + '</div>');
   }
 
   /* ---------- Form và comment ---------- */
@@ -247,9 +245,9 @@
   function taskCard() {
     if (!checkingMask()) return '';
     return UI.card('Kiểm tra vùng che trước khi gửi AI',
-      '<p class="small">Hệ thống đã che ảnh CCCD với mọi người và che lương ở bản Trưởng phòng xem. So với file gốc; nếu còn sót thông tin nhạy cảm, bấm vào dòng đó ở bản che để che thêm.</p>' +
+      '<p class="small">Hệ thống đã che ảnh CCCD với mọi người. So với file gốc; nếu còn sót thông tin nhạy cảm, bấm vào dòng đó ở bản che để che thêm.</p>' +
       '<div class="custom-control custom-checkbox"><input class="custom-control-input" type="checkbox" id="maskOk">' +
-      '<label class="custom-control-label" for="maskOk">Đã kiểm tra: ảnh CCCD đã che, lương không lộ ở bản Trưởng phòng xem</label></div>');
+      '<label class="custom-control-label" for="maskOk">Đã kiểm tra: ảnh CCCD đã che</label></div>');
   }
 
   /* ---------- Khung trang ---------- */

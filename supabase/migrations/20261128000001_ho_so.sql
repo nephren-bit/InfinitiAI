@@ -152,11 +152,9 @@ end $$;
 create trigger records_guard before update on public.records
   for each row execute function public.records_guard();
 
--- Trưởng phòng không thấy ngày sinh (67A): đọc qua view này, không đọc bảng trực tiếp.
+-- App đọc hồ sơ qua view này. 100B: mọi vai trò nhận đủ trường, kể cả ngày sinh.
 create view public.records_v with (security_invoker = true) as
-  select id, case when public.my_role() = 'tp'
-    then data #- '{fields,dob}' #- '{doc,dob}' else data end as data
-  from public.records;
+  select id, data from public.records;
 
 -- ---------- RLS: audit ----------
 
@@ -191,25 +189,19 @@ create trigger skills_stamp before insert on public.skills
   for each row execute function public.skills_stamp();
 
 -- ---------- Kho file ----------
--- ban-luu: bản lưu (che ảnh CCCD) cho HR, Giám đốc.
--- ban-tp: bản Trưởng phòng (che thêm lương, ngày sinh).
+-- ban-luu: bản che ảnh CCCD, bản duy nhất HR, Trưởng phòng, Giám đốc xem (98A).
 -- ban-goc: file gốc chưa che. App chỉ được ghi, không ai đọc được qua app (78B).
 
 insert into storage.buckets (id, name, public, file_size_limit) values
   ('ban-luu', 'ban-luu', false, 15728640),
-  ('ban-tp', 'ban-tp', false, 15728640),
   ('ban-goc', 'ban-goc', false, 15728640);
 
 create policy luu_read on storage.objects for select to authenticated using (
-  bucket_id = 'ban-luu' and public.my_role() in ('hr', 'gd')
-  and exists (select 1 from public.records r where r.id = split_part(name, '/', 1))
-);
-create policy tp_read on storage.objects for select to authenticated using (
-  bucket_id = 'ban-tp' and public.my_role() in ('hr', 'gd', 'tp')
+  bucket_id = 'ban-luu' and public.my_role() in ('hr', 'gd', 'tp')
   and exists (select 1 from public.records r where r.id = split_part(name, '/', 1))
 );
 create policy files_add on storage.objects for insert to authenticated with check (
-  bucket_id in ('ban-luu', 'ban-tp', 'ban-goc') and public.my_role() = 'hr'
+  bucket_id in ('ban-luu', 'ban-goc') and public.my_role() = 'hr'
 );
 
 grant select on public.records_v to authenticated;

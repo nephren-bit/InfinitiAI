@@ -26,7 +26,7 @@ Mật khẩu chung: `Demo@2026`. Màn đăng nhập có nút điền sẵn cho t
 | Nhóm | Nội dung |
 |---|---|
 | Tải hồ sơ | Đọc chữ tiếng Việt ngay trên trình duyệt (Tesseract.js). Tự điền form cho hợp đồng thử việc, hợp đồng lao động, CV, giấy khám sức khỏe, bằng cấp |
-| Che dữ liệu | Tự che ảnh CCCD. File gốc chưa che chỉ được ghi vào kho khóa, không ai mở lại qua app |
+| Che dữ liệu | Chỉ che ảnh CCCD, một bản che chung cho HR, Trưởng phòng, Giám đốc. File gốc chưa che chỉ được ghi vào kho khóa, không ai mở lại qua app |
 | Duyệt | Rà soát (HR) → Trưởng phòng → Giám đốc → Lưu kho. Comment theo từng ô; trả lại thì HR tải bản mới (v2, v3…) |
 | Kho | Xem theo phòng ban, loại hồ sơ hoặc theo người. Tìm không cần dấu. Cảnh báo hồ sơ sắp hết hạn |
 | Hồ sơ cá nhân | Tự ghép từ hồ sơ đã lưu kho: thông tin cơ bản, liên hệ, giấy tờ còn thiếu, kỹ năng, mốc thời gian |
@@ -43,6 +43,7 @@ Mật khẩu chung: `Demo@2026`. Màn đăng nhập có nút điền sẵn cho t
 | `supabase/migrations/` | Backend: bảng, hàm, trigger, phân quyền RLS, 3 kho file |
 | `supabase/seed.sql` | Dữ liệu demo cho Supabase chạy trên máy |
 | `supabase/cai-dat-cloud.sql` | Lược đồ và dữ liệu demo gộp thành một file, để dán vào SQL Editor trên cloud |
+| `supabase/cap-nhat-chi-che-cccd.sql` | Cập nhật cho project đã cài trước 30/11/2026: chuyển sang chỉ che ảnh CCCD |
 | `tools/` | Sinh dữ liệu mẫu, tải file mẫu lên, kiểm tra phân quyền (`check-rls.mjs`), test toàn bộ luồng trên Chrome (`e2e.mjs`) |
 | `vendor/`, `css/`, `js/`, `img/` | Giao diện SB Admin 2 |
 
@@ -60,7 +61,7 @@ Chi tiết từng bước nằm trong [HUONG-DAN-TRIEN-KHAI.md](HUONG-DAN-TRIEN-
    npm install
    node build-seed.mjs
    node upload-seed-files.mjs
-   node check-rls.mjs
+   node check-rls.mjs --read-only
    ```
 5. Deploy thư mục gốc lên Vercel dưới dạng trang tĩnh, không cần bước build.
 

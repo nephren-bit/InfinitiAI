@@ -32,7 +32,7 @@
 
     var c = p.contact;
     var contact = c ? info([
-      ['Ngày sinh', s.role === 'tp' ? '<span class="text-gray-500">Ẩn với Trưởng phòng</span>' : C.date(c.dob), 'dob'],
+      ['Ngày sinh', C.date(c.dob), 'dob'],
       ['Số điện thoại', esc(c.phone), 'phone'], ['Email', esc(c.email), 'email']]) +
       '<p class="small mt-2 mb-0">Lấy từ sơ yếu lý lịch <a href="chi-tiet-hop-dong.html?id=' + c.from + '&amp;from=kho">' + c.from + '</a>.</p>'
       : '<p class="mb-0" id="noContact">Chưa có sơ yếu lý lịch trong kho nên chưa có thông tin liên hệ.</p>';

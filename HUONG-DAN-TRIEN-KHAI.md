@@ -19,8 +19,12 @@ Mọi dữ liệu demo là giả. Mật khẩu chung của tài khoản demo: `D
    npm install
    node build-seed.mjs        # chỉ cần nếu chưa có thư mục tools/out/seed-files
    node upload-seed-files.mjs
-   node check-rls.mjs         # kiểm tra phân quyền: phải ra "22 ok, 0 lỗi"
+   node check-rls.mjs --read-only   # kiểm tra phân quyền, không ghi dữ liệu: phải ra "15 ok, 0 lỗi"
    ```
+
+### Đã cài trước ngày 30/11/2026?
+
+Chạy thêm `supabase/cap-nhat-chi-che-cccd.sql` trong SQL Editor. File này chuyển sang chỉ che ảnh CCCD: Trưởng phòng xem chung bản che với HR, Giám đốc và thấy ngày sinh. Chạy lại nhiều lần không sao.
 
 ## 2. Đưa lên Vercel
 
@@ -50,10 +54,9 @@ Khi chạy trên máy, `config.js` phải trỏ về `http://127.0.0.1:54321`, k
 |---|---|
 | Đăng nhập | Supabase Auth. Quyền lấy từ bảng tài khoản: Admin đề nghị, Giám đốc duyệt |
 | Phạm vi xem | RLS trên máy chủ: HR và GĐ xem toàn công ty; TP xem phòng mình, tính theo phòng hiện tại của nhân viên; Admin không xem hồ sơ |
-| Ngày sinh | Trưởng phòng không nhận được ngày sinh từ máy chủ |
 | Bước duyệt | Trigger chặn: người duyệt không sửa được form, HR không tự lưu kho, GĐ không bỏ qua bước TP, hồ sơ đã lưu kho không sửa được |
 | Đọc chữ | Tesseract.js chạy trên trình duyệt của HR. Quy tắc điền form cho 5 loại: thử việc, lao động, CV, giấy khám, bằng cấp |
-| Che dữ liệu | Bản lưu che ảnh CCCD; bản Trưởng phòng che thêm lương và ngày sinh; HR bấm dòng để che thêm trước khi tải lên |
+| Che dữ liệu | Chỉ che ảnh CCCD. Một bản che duy nhất cho HR, Trưởng phòng, Giám đốc; lương và ngày sinh không che |
 | File gốc | Nằm trong kho `ban-goc`, app chỉ được ghi, không ai đọc được qua app |
 | Xem file | Link ký tên hết hạn sau 5 phút, có chữ chìm tên người xem, mỗi lượt xem ghi nhật ký |
 | Tải về | Chỉ HR và GĐ; file có chữ chìm tên người tải, có ghi nhật ký |
