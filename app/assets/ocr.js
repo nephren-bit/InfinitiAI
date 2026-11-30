@@ -13,9 +13,9 @@
   var TITLES = {
     trial: 'hop dong thu viec', labor: 'hop dong lao dong', annex: 'phu luc hop dong', nda: 'thoa thuan bao mat',
     decision: 'quyet dinh nhan su', health: 'giay kham suc khoe', cv: 'so yeu ly lich', degree: 'bang tot nghiep',
-    idcard: 'ban sao can cuoc', info: 'phieu thong tin nhan vien'
+    idcard: 'ban sao can cuoc', info: 'phieu thong tin nhan vien', termination: 'quyet dinh cham dut'
   };
-  var SUFFIX = { hdtv: 'HĐTV', hdld: 'HĐLĐ', plhd: 'PLHĐ', bmtt: 'BMTT', qd: 'QĐ', gksk: 'GKSK', syll: 'SYLL', bc: 'BC', cccd: 'CCCD' };
+  var SUFFIX = { hdtv: 'HĐTV', hdld: 'HĐLĐ', plhd: 'PLHĐ', bmtt: 'BMTT', qd: 'QĐ', gksk: 'GKSK', syll: 'SYLL', bc: 'BC', cccd: 'CCCD', qdcd: 'QĐCD' };
 
   var loaded = {};
   function script(src) {
@@ -239,7 +239,11 @@
         return n ? n.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
       });
     }
-    var term = C.direct(type) || type === 'info' ? null : after(lines, type === 'cv' ? ['ngay lap'] : type === 'degree' ? ['ngay cap'] : ['thoi han']);
+    if (type === 'termination') {
+      var leave = after(lines, ['ngay nghi viec']);
+      if (leave && dates(leave.value)[0]) { f.start = dates(leave.value)[0]; conf.start = leave.conf; }
+    }
+    var term = C.direct(type) || type === 'termination' ? null : after(lines, type === 'cv' ? ['ngay lap'] : type === 'degree' ? ['ngay cap'] : ['thoi han']);
     if (term) {
       var ds = dates(term.value);
       if (ds[0]) { f.start = ds[0]; conf.start = term.conf; }

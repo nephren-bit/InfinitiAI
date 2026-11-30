@@ -797,5 +797,25 @@
   "cccd": "",
   "salary": "",
   "skills": []
+ },
+ {
+  "file": "NV-0035-termination.pdf",
+  "fields": {
+   "type": "termination",
+   "no": "136/2026/QĐCD",
+   "code": "NV-0035",
+   "name": "Đặng Quốc Bảo",
+   "dept": "CNTT",
+   "title": "Kỹ sư kiểm thử",
+   "start": "2027-01-09",
+   "end": "",
+   "parent": "",
+   "dob": "1990-12-25",
+   "phone": "",
+   "email": ""
+  },
+  "cccd": "",
+  "salary": "",
+  "skills": []
  }
 ]

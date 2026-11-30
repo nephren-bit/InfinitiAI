@@ -26,7 +26,8 @@
     cv: 'Quá trình học tập và công tác: theo bản khai kèm theo.',
     degree: 'Xếp loại tốt nghiệp: Khá. Hình thức đào tạo: Chính quy.',
     idcard: 'Bản sao căn cước công dân kèm hồ sơ nhân viên.',
-    info: 'Thông tin do nhân viên tự khai.'
+    info: 'Thông tin do nhân viên tự khai.',
+    termination: 'Chấm dứt hợp đồng lao động kể từ ngày nghỉ việc nêu trên. Người lao động bàn giao công việc, tài sản trước ngày nghỉ.'
   };
 
   // Bản mô phỏng khi hồ sơ chưa có file thật; các dòng HR chọn che thêm thì vẽ vệt đen.
@@ -44,7 +45,7 @@
       rows.push(['phone', 'Điện thoại: ' + span('phone')]);
       rows.push(['email', 'Email: ' + span('email')]);
     }
-    rows.push(['term', C.undated(type) ? (type === 'cv' ? 'Ngày lập: ' : 'Ngày cấp: ') + span('start')
+    rows.push(['term', C.undated(type) ? (type === 'cv' ? 'Ngày lập: ' : type === 'degree' ? 'Ngày cấp: ' : C.label(type, 'start') + ': ') + span('start')
       : 'Hiệu lực: từ ' + span('start') + (d.end ? ' đến ' + span('end') : ', không xác định thời hạn')]);
     if (type === 'annex') rows.push(['parent', 'Kèm theo hợp đồng: ' + span('parent')]);
     if (C.PAID.indexOf(type) >= 0) rows.push(['pay', 'Mức lương: 15.000.000 đồng/tháng (số giả)']);
@@ -92,35 +93,8 @@
 
   // 89B: HR, Giám đốc tải về kèm chữ chìm tên người tải; có ghi nhật ký.
   function download() {
-    var copy = shownCopy(), me = s.me || {};
-    Backend.fileUrl(k, copy).then(function (url) {
-      return new Promise(function (res, rej) {
-        var img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.onload = function () { res(img); };
-        img.onerror = function () { rej(new Error('Không tải được ảnh.')); };
-        img.src = url;
-      });
-    }).then(function (img) {
-      var c = document.createElement('canvas'), g = c.getContext('2d');
-      c.width = img.naturalWidth; c.height = img.naturalHeight;
-      g.drawImage(img, 0, 0);
-      var text = 'Tải bởi ' + (me.name || '') + ' · ' + (me.email || '') + ' · ' + UI.dateTime(new Date());
-      g.save();
-      g.fillStyle = 'rgba(231, 74, 59, .28)';
-      g.font = 'bold ' + Math.round(c.width / 40) + 'px Arial';
-      g.rotate(-0.45);
-      for (var y = 0; y < c.height * 1.6; y += c.width / 5) {
-        for (var x = -c.width; x < c.width * 1.5; x += g.measureText(text).width + 120) g.fillText(text, x, y);
-      }
-      g.restore();
-      c.toBlob(function (blob) {
-        var a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = k.id + '-' + C.plain(copy().name).replace(/ /g, '-') + '.jpg';
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
-      }, 'image/jpeg', 0.9);
+    Backend.fileUrl(k, shownCopy()).then(Backend.stamp).then(function (blob) {
+      Backend.saveFile(blob, k.id + '-' + C.plain(copy().name).replace(/ /g, '-') + '.jpg');
       Backend.audit('Tải về ' + copyName() + ' ' + k.id + ' (có chữ chìm)');
       UI.toast('Đã tải về, file có chữ chìm tên bạn.');
     }).catch(function (e) { UI.toast(Backend.message(e), 'danger'); });

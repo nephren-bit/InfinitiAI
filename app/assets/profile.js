@@ -67,7 +67,7 @@
       if (!list.length) return '';
       return '<h6 class="font-weight-bold text-gray-800 mt-3" data-group="' + t + '">' + esc(C.TYPES[t]) + ' (' + list.length + ')</h6>' +
         UI.table(['Số văn bản', 'Chức danh', 'Thời hạn', 'Tình trạng', ''], list.map(function (k) {
-          var f = k.fields, v = C.validity(k);
+          var f = k.fields, v = C.status(s, k);
           return [esc(f.no) + (f.parent ? '<div class="small">gốc ' + esc(C.text(s, 'parent', f.parent)) + '</div>' : ''), esc(f.title),
             C.undated(f.type) ? 'Ngày ' + C.date(f.start) : C.date(f.start) + (f.end ? ' đến ' + C.date(f.end) : ', không thời hạn'),
             '<span class="badge badge-' + v[1] + '">' + v[0] + '</span>',

@@ -6,7 +6,7 @@ Mọi dữ liệu demo là giả. Mật khẩu chung của tài khoản demo: `D
 ## 1. Tạo Supabase trên cloud (khoảng 10 phút)
 
 1. Vào supabase.com, tạo project mới. Chọn region **Singapore**, đặt mật khẩu database và tự giữ mật khẩu đó.
-2. Mở **SQL Editor**, dán toàn bộ file `supabase/cai-dat-cloud.sql` rồi bấm **Run**. File này tạo bảng, phân quyền, 3 kho file, 8 tài khoản demo, 30 hồ sơ mẫu (có 2 bản sao CCCD, 2 phiếu thông tin) và danh mục kỹ năng.
+2. Mở **SQL Editor**, dán toàn bộ file `supabase/cai-dat-cloud.sql` rồi bấm **Run**. File này tạo bảng, phân quyền, 3 kho file, 8 tài khoản demo, 31 hồ sơ mẫu (có 2 bản sao CCCD, 2 phiếu thông tin, 1 quyết định chấm dứt hợp đồng) và danh mục kỹ năng.
 3. Mở **Project Settings → API**, lấy:
    - **Project URL**.
    - **anon / publishable key**. Đây là khóa công khai.
@@ -19,7 +19,7 @@ Mọi dữ liệu demo là giả. Mật khẩu chung của tài khoản demo: `D
    npm install
    node build-seed.mjs        # chỉ cần nếu chưa có thư mục tools/out/seed-files
    node upload-seed-files.mjs
-   node check-rls.mjs --read-only   # kiểm tra phân quyền, không ghi dữ liệu: phải ra "30 ok, 0 lỗi"
+   node check-rls.mjs --read-only   # kiểm tra phân quyền, không ghi dữ liệu: phải ra "31 ok, 0 lỗi"
    ```
 
 ### Đã cài trước ngày 30/11/2026?
@@ -28,6 +28,7 @@ Chạy thêm trong SQL Editor, theo thứ tự (chạy lại nhiều lần khôn
 1. `supabase/cap-nhat-chi-che-cccd.sql`: bỏ bản Trưởng phòng, Trưởng phòng thấy ngày sinh.
 2. `supabase/cap-nhat-ban-sao-cccd.sql`: thêm loại "Bản sao CCCD" và kho `ban-cccd`, bỏ việc che, thêm 2 bản sao CCCD mẫu.
 3. `supabase/cap-nhat-phieu-thong-tin.sql`: thêm loại "Phiếu thông tin nhân viên", kho `ban-phieu`, bảng ô mật `records_secret` (lương, tài khoản, bảo hiểm), 2 phiếu mẫu.
+4. `supabase/cap-nhat-kho-nghi-viec.sql`: bảng `settings` (thời hạn lưu trữ), 1 quyết định chấm dứt hợp đồng mẫu. Phải chạy trước khi deploy bản có Kho mở rộng.
 
 Sau đó chạy `node upload-seed-files.mjs` để tải ảnh của các hồ sơ mẫu mới (file đã có thì bỏ qua).
 
@@ -68,6 +69,8 @@ Khi chạy trên máy, `config.js` phải trỏ về `http://127.0.0.1:54321`, k
 | File gốc | Nằm trong kho `ban-goc`, app chỉ được ghi, không ai đọc được qua app |
 | Xem file | Link ký tên hết hạn sau 5 phút, có chữ chìm tên người xem, mỗi lượt xem ghi nhật ký |
 | Tải về | Chỉ HR và GĐ; file có chữ chìm tên người tải, có ghi nhật ký |
+| Kho hồ sơ | Lọc kết hợp phòng ban, loại, tình trạng, ngày lưu kho; xuất Excel danh sách đang xem (không có cột mật); HR, GĐ tải zip toàn bộ hồ sơ một người, mỗi ảnh có chữ chìm. Mọi lượt xuất, tải ghi nhật ký |
+| Nghỉ việc, lưu trữ | Quyết định chấm dứt hợp đồng (đi qua duyệt) đưa nhân viên sang mục "Đã nghỉ việc"; hồ sơ còn hạn thành "Đã chấm dứt". HR đặt số năm lưu cho từng loại; hồ sơ quá hạn hiện ở mục "Đến hạn tiêu hủy", app không tự xóa |
 | Kỹ năng | Gợi ý từ CV và bằng cấp theo danh mục; HR tick; kỹ năng mới gắn nhãn "Mới" và có kiểm tra gần trùng; tra cứu ai có kỹ năng gì |
 
 ## Giới hạn hiện tại

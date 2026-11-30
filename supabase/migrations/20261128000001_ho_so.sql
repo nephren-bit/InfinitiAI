@@ -30,6 +30,13 @@ create table public.records_secret (
   data jsonb not null default '{}'
 );
 
+-- Cài đặt chung, ví dụ số năm lưu hồ sơ sau khi nghỉ việc theo từng loại (119A).
+create table public.settings (
+  key text primary key,
+  value jsonb not null default '{}',
+  updated_at timestamptz not null default now()
+);
+
 create table public.audit (
   id bigserial primary key,
   at timestamptz not null default now(),
@@ -188,6 +195,14 @@ create policy secret_add on public.records_secret for insert to authenticated wi
 create policy secret_edit on public.records_secret for update to authenticated
   using (public.my_role() = 'hr' and exists (select 1 from public.records r where r.id = records_secret.id and r.status in ('mask', 'review', 'returned')))
   with check (public.my_role() = 'hr');
+
+-- ---------- RLS: cài đặt ----------
+-- Mọi vai trò nghiệp vụ đọc; chỉ HR ghi (119A).
+
+alter table public.settings enable row level security;
+create policy settings_read on public.settings for select to authenticated using (public.my_role() in ('hr', 'gd', 'tp'));
+create policy settings_add on public.settings for insert to authenticated with check (public.my_role() = 'hr');
+create policy settings_edit on public.settings for update to authenticated using (public.my_role() = 'hr') with check (public.my_role() = 'hr');
 
 -- ---------- RLS: audit ----------
 

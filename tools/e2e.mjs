@@ -188,6 +188,43 @@ try {
   await go('ho-so-nhan-vien.html?code=NV-0012');
   ok('NV-0012 có bản sao CCCD, chức danh lấy từ hồ sơ công việc', !/Bản sao CCCD/.test(await text('#warnings')) && /Trưởng nhóm phát triển/.test(await text('[data-info=title]')));
 
+  // Kho: lọc kết hợp (117A), xuất Excel (115A), tải zip một người (116B)
+  await go('kho-hop-dong.html?by=type');
+  await c.ev("(() => { $('[data-flt=type]').val('labor').trigger('change'); return 1 })()");
+  await sleep(400);
+  await go('kho-hop-dong.html?by=person&a=NV-0012');
+  await c.ev("(() => { $('[data-flt=type]').val('labor').trigger('change'); return 1 })()");
+  await sleep(400);
+  ok('Kho: lọc theo loại chỉ còn hợp đồng lao động', await c.ev("[...document.querySelectorAll('#store tbody tr')].length > 0 && [...document.querySelectorAll('#store tbody tr')].every(r => /Hợp đồng lao động/.test(r.innerText))"));
+  await click('#exportXlsx');
+  ok('Kho: xuất Excel đúng số hồ sơ đang xem', await wait("document.querySelector('#exportXlsx').dataset.exported === document.querySelector('#storeCount').innerText", 20000), await c.ev("document.querySelector('#exportXlsx').dataset.exported"));
+  await click('#clearFilters');
+  await click('#zipPerson');
+  ok('Kho: tải zip toàn bộ hồ sơ NV-0012', await wait("+(document.querySelector('#zipPerson')||{dataset:{}}).dataset.zipped >= 10", 60000), await c.ev("(document.querySelector('#zipPerson')||{dataset:{}}).dataset.zipped"));
+
+  // Nghỉ việc (118A) và thời hạn lưu trữ (119A)
+  await go('ho-so-nhan-vien.html?code=NV-0041');
+  ok('NV-0041 hiện Đã nghỉ việc, không còn cảnh báo thiếu giấy tờ', /Đã nghỉ việc/.test(await text('[data-info=state]')) && !(await c.ev("!!document.querySelector('[data-missing]')")));
+  await go('kho-hop-dong.html?left=1');
+  ok('Kho: mục Đã nghỉ việc có NV-0041', /NV-0041/.test(await text('#store')));
+  await go('kho-hop-dong.html?by=dept&a=Kinh doanh');
+  ok('Kho: thư mục phòng không còn người đã nghỉ', !/NV-0041/.test(await text('#store')));
+  await go('kho-hop-dong.html?due=1');
+  ok('Kho: chưa đặt thời hạn thì chưa có hồ sơ đến hạn', await c.ev("!!document.querySelector('#noDue')"));
+  await c.ev("(() => { document.querySelector('[data-ret=trial]').value = '0'; return 1 })()");
+  await click('#saveRetention');
+  await sleep(1500);
+  await go('kho-hop-dong.html?due=1');
+  ok('Kho: đặt 0 năm cho thử việc thì HĐTV của NV-0041 đến hạn tiêu hủy', /NV-0041/.test(await text('#store')) && /Đến hạn tiêu hủy/.test(await text('#store')) && /Đã chấm dứt/.test(await text('#store')) && (await c.ev("document.querySelector('[data-ret=trial]').value")) === '0');
+  const qd = answers.find(a => a.file === 'NV-0035-termination.pdf');
+  if (await upload('sach/NV-0035-termination.pdf', 'termination', 'CNTT', 'Quyết định chấm dứt')) {
+    await click('[data-act=send]');
+    await wait("/chi-tiet-hop-dong/.test(location.pathname) && !!document.querySelector('#cf-no')", 30000);
+    const id = await c.ev("new URLSearchParams(location.search).get('id')");
+    compare('Quyết định chấm dứt', (await state(`Contracts.find(s, '${id}')`)).fields, qd);
+    ok('Quyết định chấm dứt: ô ngày ghi Ngày nghỉ việc, đi qua Trưởng phòng', /Ngày nghỉ việc/.test(await text('[data-row=start]')) && /Trưởng phòng/.test(await text('#routeInfo')));
+  }
+
   // Các màn khác
   await go('ky-nang.html?q=tieng anh');
   ok('Tra kỹ năng không dấu ra người', await c.ev("document.querySelectorAll('#skillResult tbody tr td a').length > 0"), await text('#skillCount'));
@@ -208,6 +245,7 @@ try {
   await click('[data-view=audit]');
   const log = await text('#main');
   ok('Nhật ký có lượt xem bản lưu, bản sao CCCD và đăng nhập', /Xem bản lưu/.test(log) && /Xem bản sao CCCD/.test(log) && /Đăng nhập/.test(log));
+  ok('Nhật ký có xuất Excel, tải zip, đặt thời hạn lưu trữ', /Xuất Excel/.test(log) && /Tải về toàn bộ hồ sơ NV-0012/.test(log) && /Đặt thời hạn lưu trữ/.test(log));
   await shot('09-nhat-ky');
 } catch (e) {
   fail++;

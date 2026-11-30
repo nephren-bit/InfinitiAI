@@ -12,7 +12,8 @@
     }
     var mine = s.contracts.filter(function (k) { return C.canView(s, k); });
     var stored = mine.filter(function (k) { return k.status === 'stored'; });
-    var soon = stored.filter(C.soon);
+    // Người đã nghỉ việc không còn nhắc hết hạn (118A).
+    var gone = C.leftCodes(s), soon = stored.filter(function (k) { return C.soon(k) && !gone[k.fields.code]; });
     var tasks = Store.tasks(s);
 
     function count(st) { return mine.filter(function (k) { return k.status === st; }).length; }

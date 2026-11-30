@@ -5,7 +5,8 @@ export const TITLES = {
   trial: 'HỢP ĐỒNG THỬ VIỆC', labor: 'HỢP ĐỒNG LAO ĐỘNG', annex: 'PHỤ LỤC HỢP ĐỒNG LAO ĐỘNG',
   nda: 'THỎA THUẬN BẢO MẬT THÔNG TIN', decision: 'QUYẾT ĐỊNH NHÂN SỰ', health: 'GIẤY KHÁM SỨC KHỎE',
   cv: 'SƠ YẾU LÝ LỊCH', degree: 'BẰNG TỐT NGHIỆP ĐẠI HỌC', idcard: 'BẢN SAO CĂN CƯỚC CÔNG DÂN',
-  info: 'PHIẾU THÔNG TIN NHÂN VIÊN'
+  info: 'PHIẾU THÔNG TIN NHÂN VIÊN',
+  termination: 'QUYẾT ĐỊNH CHẤM DỨT HỢP ĐỒNG LAO ĐỘNG'
 };
 export const PAID = ['trial', 'labor', 'annex', 'decision'];
 // Loại ghi số CCCD bằng chữ trong nội dung (không kèm ảnh thẻ).
@@ -19,6 +20,7 @@ const BODY = {
   health: 'Kết luận: Đủ sức khỏe để làm việc. Không phát hiện bệnh lý ảnh hưởng đến công việc.',
   cv: 'Tôi xin cam đoan những lời khai trên là đúng sự thật và chịu trách nhiệm về nội dung đã khai.',
   idcard: 'Bản sao y bản chính, nộp kèm hồ sơ nhân viên.',
+  termination: 'Chấm dứt hợp đồng lao động kể từ ngày nghỉ việc nêu trên. Người lao động bàn giao công việc, tài sản trước ngày nghỉ.',
   degree: 'Hình thức đào tạo: Chính quy. Bằng được cấp theo quy định của Bộ Giáo dục và Đào tạo.'
 };
 const SKILLS = {
@@ -154,6 +156,7 @@ export function documentHtml(rec, opts = {}) {
   lines.push(`Phòng ban: ${f.dept}`, `Chức danh: ${f.title}`);
   if (t === 'cv') lines.push(`Ngày lập: ${vnDate(f.start)}`, `Điện thoại: ${p.phone}`, `Email: ${p.email}`, `Học vấn: Đại học, ${p.major}`, `Kỹ năng: ${p.skills.join(', ')}`);
   else if (t === 'degree') lines.push(`Ngày cấp: ${vnDate(f.start)}`, `Chuyên ngành: ${p.major}`, 'Xếp loại tốt nghiệp: Khá', `Chứng chỉ kèm theo: ${p.cert}`);
+  else if (t === 'termination') lines.push(`Ngày nghỉ việc: ${vnDate(f.start)}`);
   else lines.push(`Thời hạn: từ ngày ${vnDate(f.start)}` + (f.end ? ` đến ngày ${vnDate(f.end)}` : ', không xác định thời hạn'));
   if (PAID.includes(t)) lines.push(`Mức lương: ${p.salary} đồng/tháng`);
   if (t === 'annex') lines.push(`Kèm theo hợp đồng số: ${opts.parentNo || ''}`);

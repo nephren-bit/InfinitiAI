@@ -132,7 +132,8 @@ fs.mkdirSync(path.join(SAMPLE, 'scan'), {recursive: true});
 const answers = [];
 let n = 100;
 for (const [code, name, dept, title] of people) {
-  for (const [type, suffix, from, to] of TYPES) {
+  // 118A: thêm một quyết định chấm dứt hợp đồng cho người cuối để thử luồng nghỉ việc.
+  for (const [type, suffix, from, to] of TYPES.concat(code === 'NV-0035' ? [['termination', 'QĐCD', 40, null]] : [])) {
     n++;
     const p = personOf(code, {dept, name});
     const card = type === 'idcard' || type === 'info';
@@ -166,11 +167,11 @@ for (const [code, name, dept, title] of people) {
   }
 }
 fs.writeFileSync(path.join(SAMPLE, 'dap-an.json'), JSON.stringify(answers, null, 1));
-const TNAME = {trial: 'Hợp đồng thử việc', labor: 'Hợp đồng lao động', cv: 'Sơ yếu lý lịch, CV', health: 'Giấy khám sức khỏe', degree: 'Bằng cấp, chứng chỉ', idcard: 'Bản sao CCCD', info: 'Phiếu thông tin nhân viên'};
+const TNAME = {trial: 'Hợp đồng thử việc', labor: 'Hợp đồng lao động', cv: 'Sơ yếu lý lịch, CV', health: 'Giấy khám sức khỏe', degree: 'Bằng cấp, chứng chỉ', idcard: 'Bản sao CCCD', info: 'Phiếu thông tin nhân viên', termination: 'Quyết định chấm dứt hợp đồng'};
 fs.writeFileSync(path.join(SAMPLE, 'index.html'), `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>File mẫu để thử</title><link rel="icon" href="data:,"><link href="../../css/sb-admin-2.min.css" rel="stylesheet"></head>
 <body class="bg-light"><main class="container py-4"><h1 class="h3 text-gray-800">File hồ sơ mẫu để thử tải lên</h1>
-<p>Toàn bộ là <b>dữ liệu giả</b>, có chữ chìm "MẪU". 5 nhân viên mới × 7 loại hồ sơ. Bản sao CCCD chọn loại "Bản sao CCCD" khi tải lên: ảnh chỉ HR và Giám đốc xem, HR xác nhận là lưu kho. Phiếu thông tin nhân viên cũng vậy; tài khoản, bảo hiểm trên phiếu và mức lương trên hợp đồng chỉ HR, Giám đốc thấy. Bản <b>sạch</b> là PDF tạo từ máy tính; bản <b>scan</b> là ảnh nghiêng, nhòe như máy scan, để thử độ chính xác khi đọc chữ.
+<p>Toàn bộ là <b>dữ liệu giả</b>, có chữ chìm "MẪU". 5 nhân viên mới × 7 loại hồ sơ, thêm 1 quyết định chấm dứt hợp đồng. Bản sao CCCD chọn loại "Bản sao CCCD" khi tải lên: ảnh chỉ HR và Giám đốc xem, HR xác nhận là lưu kho. Phiếu thông tin nhân viên cũng vậy; tài khoản, bảo hiểm trên phiếu và mức lương trên hợp đồng chỉ HR, Giám đốc thấy. Bản <b>sạch</b> là PDF tạo từ máy tính; bản <b>scan</b> là ảnh nghiêng, nhòe như máy scan, để thử độ chính xác khi đọc chữ.
 Đáp án đúng ở <a href="dap-an.json">dap-an.json</a>.</p>
 <div class="table-responsive"><table class="table table-bordered bg-white"><thead><tr><th>Nhân viên</th><th>Loại hồ sơ</th><th>Bản sạch</th><th>Bản scan</th></tr></thead><tbody>
 ${answers.map(a => `<tr><td>${a.fields.name}<div class="small">${a.fields.code} · ${a.fields.dept}</div></td><td>${TNAME[a.fields.type]}</td><td><a href="sach/${a.file}" download>Tải</a></td><td><a href="scan/${a.file}" download>Tải</a></td></tr>`).join('\n')}

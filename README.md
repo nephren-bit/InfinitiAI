@@ -25,11 +25,12 @@ Mật khẩu chung: `Demo@2026`. Màn đăng nhập có nút điền sẵn cho t
 
 | Nhóm | Nội dung |
 |---|---|
-| Tải hồ sơ | Đọc chữ tiếng Việt ngay trên trình duyệt (Tesseract.js). Tự điền form cho hợp đồng thử việc, hợp đồng lao động, CV, giấy khám sức khỏe, bằng cấp, bản sao CCCD, phiếu thông tin nhân viên |
+| Tải hồ sơ | Đọc chữ tiếng Việt ngay trên trình duyệt (Tesseract.js). Tự điền form cho hợp đồng thử việc, hợp đồng lao động, CV, giấy khám sức khỏe, bằng cấp, bản sao CCCD, phiếu thông tin nhân viên, quyết định chấm dứt hợp đồng |
 | Bản sao CCCD | Tải riêng như một hồ sơ. Ảnh nằm ở kho riêng, chỉ HR và Giám đốc xem; Trưởng phòng chỉ thấy thông tin trên form. HR xác nhận là lưu kho, không qua duyệt. Các giấy tờ khác không che nội dung. File gốc chỉ được ghi vào kho khóa, không ai mở lại qua app |
 | Phiếu thông tin | Tài khoản nhận lương, nơi khám chữa bệnh, người phụ thuộc, liên hệ khẩn cấp, địa chỉ. Lương, tài khoản, bảo hiểm là ô mật: máy chủ để ở bảng riêng, Trưởng phòng không nhận được |
 | Duyệt | Rà soát (HR) → Trưởng phòng → Giám đốc → Lưu kho (trừ bản sao CCCD và phiếu thông tin). Comment theo từng ô; trả lại thì HR tải bản mới (v2, v3…) |
-| Kho | Xem theo phòng ban, loại hồ sơ hoặc theo người. Tìm không cần dấu. Cảnh báo hồ sơ sắp hết hạn |
+| Kho | Xem theo phòng ban, loại hồ sơ hoặc theo người. Tìm không cần dấu, lọc kết hợp. Cảnh báo hồ sơ sắp hết hạn. Xuất Excel danh sách đang xem; HR, Giám đốc tải zip toàn bộ hồ sơ một người |
+| Nghỉ việc | Quyết định chấm dứt hợp đồng đưa nhân viên sang mục "Đã nghỉ việc". HR đặt số năm lưu cho từng loại; hồ sơ quá hạn chỉ được cảnh báo, không tự xóa |
 | Hồ sơ cá nhân | Tự ghép từ hồ sơ đã lưu kho: thông tin cơ bản, liên hệ, giấy tờ còn thiếu (hợp đồng, CV, giấy khám, bản sao CCCD, phiếu thông tin), liên hệ khẩn cấp, lương và tài khoản (chỉ HR, Giám đốc), kỹ năng, mốc thời gian |
 | Kỹ năng | Gợi ý từ CV và bằng cấp theo danh mục có từ đồng nghĩa. Tra cứu ai có kỹ năng gì |
 | Bảo mật | Phân quyền trên máy chủ (Postgres RLS). Link xem file hết hạn sau 5 phút. Chữ chìm tên người xem. Mọi lượt xem, tải đều ghi nhật ký |
@@ -40,7 +41,7 @@ Mật khẩu chung: `Demo@2026`. Màn đăng nhập có nút điền sẵn cho t
 |---|---|
 | `app/` | Frontend: các trang HTML và `app/assets/*.js` |
 | `app/assets/config.js` | Địa chỉ Supabase và anon key (khóa công khai) |
-| `app/du-lieu-mau/` | 35 hồ sơ giả để thử tải lên (5 người × 7 loại), mỗi hồ sơ có bản sạch và bản scan, kèm đáp án |
+| `app/du-lieu-mau/` | 36 hồ sơ giả để thử tải lên (5 người × 7 loại, thêm 1 quyết định chấm dứt), mỗi hồ sơ có bản sạch và bản scan, kèm đáp án |
 | `supabase/migrations/` | Backend: bảng, hàm, trigger, phân quyền RLS, 3 kho file |
 | `supabase/seed.sql` | Dữ liệu demo cho Supabase chạy trên máy |
 | `supabase/cai-dat-cloud.sql` | Lược đồ và dữ liệu demo gộp thành một file, để dán vào SQL Editor trên cloud |

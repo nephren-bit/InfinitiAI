@@ -16,14 +16,15 @@
     cv: 'Sơ yếu lý lịch, CV',
     degree: 'Bằng cấp, chứng chỉ',
     idcard: 'Bản sao CCCD',
-    info: 'Phiếu thông tin nhân viên'
+    info: 'Phiếu thông tin nhân viên',
+    termination: 'Quyết định chấm dứt hợp đồng'
   };
 
   // Ký hiệu cuối số văn bản mẫu.
-  var SUFFIX = { trial: 'HĐTV', labor: 'HĐLĐ', annex: 'PLHĐ', nda: 'BMTT', decision: 'QĐ', health: 'GKSK', cv: 'SYLL', degree: 'BC', idcard: 'CCCD' };
+  var SUFFIX = { trial: 'HĐTV', labor: 'HĐLĐ', annex: 'PLHĐ', nda: 'BMTT', decision: 'QĐ', health: 'GKSK', cv: 'SYLL', degree: 'BC', idcard: 'CCCD', termination: 'QĐCD' };
 
   // Loại không có thời hạn: trong kho hiện "Lưu trữ" (54A).
-  var UNDATED = ['cv', 'degree', 'info'];
+  var UNDATED = ['cv', 'degree', 'info', 'termination'];
   // Loại có dòng lương trên file gốc.
   var PAID = ['trial', 'labor', 'annex', 'decision'];
   // Loại không qua Trưởng phòng, Giám đốc: HR xác nhận là lưu kho (102B).
@@ -117,6 +118,7 @@
     if (type === 'idcard' && key === 'start') return 'Ngày cấp';
     if (type === 'idcard' && key === 'end') return 'Có giá trị đến';
     if (type === 'info' && key === 'start') return 'Ngày khai';
+    if (type === 'termination' && key === 'start') return 'Ngày nghỉ việc';
     return FIELDS.filter(function (d) { return d[0] === key; })[0][1];
   }
 
@@ -220,6 +222,50 @@
     return k.status === 'stored' && !!f.end && f.start <= day() && f.end >= day() && f.end <= day(30);
   }
 
+  /* ---------- Nghỉ việc (118A) và thời hạn lưu trữ (119A) ---------- */
+
+  // Ngày nghỉ việc theo quyết định chấm dứt hợp đồng mới nhất đã lưu kho, hoặc ''.
+  function leftAt(s, code) {
+    var t = s.contracts.filter(function (k) { return k.status === 'stored' && k.fields.type === 'termination' && k.fields.code === code; })
+      .sort(byStart).pop();
+    return t ? t.fields.start : '';
+  }
+
+  // Mã nhân viên đã nghỉ việc (ngày nghỉ đã tới).
+  function leftCodes(s) {
+    var out = {};
+    s.contracts.forEach(function (k) {
+      var f = k.fields;
+      if (k.status === 'stored' && f.type === 'termination' && f.start <= day()) out[f.code] = true;
+    });
+    return out;
+  }
+
+  // Tình trạng hiệu lực có tính nghỉ việc: hồ sơ còn hạn của người đã nghỉ thì là "Đã chấm dứt".
+  function status(s, k, gone) {
+    var v = validity(k);
+    gone = gone || leftCodes(s);
+    if (gone[k.fields.code] && k.fields.type !== 'termination' && ['Hiệu lực', 'Sắp hết hạn', 'Chưa hiệu lực'].indexOf(v[0]) >= 0) return ['Đã chấm dứt', 'dark'];
+    return v;
+  }
+
+  function addYears(iso, n) {
+    var d = new Date(iso + 'T00:00:00');
+    d.setFullYear(d.getFullYear() + n);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  // Hồ sơ của người đã nghỉ việc, đã quá số năm lưu HR đặt cho loại đó. Chỉ cảnh báo, không xóa (119A).
+  function dueForDisposal(s, list) {
+    var years = (s.settings && s.settings.retention) || {}, gone = leftCodes(s), cache = {};
+    return list.filter(function (k) { return gone[k.fields.code] && years[k.fields.type] !== undefined && years[k.fields.type] !== ''; })
+      .map(function (k) {
+        var at = cache[k.fields.code] || (cache[k.fields.code] = leftAt(s, k.fields.code));
+        return { record: k, due: addYears(at, Number(years[k.fields.type])) };
+      })
+      .filter(function (x) { return x.due <= day(); });
+  }
+
   function thisMonth(v) { return !!v && v.slice(0, 7) === day().slice(0, 7); }
 
   function nextCode(s) {
@@ -319,6 +365,8 @@
     // Phiếu thông tin nhân viên (105A–113A): các ô do tools/build-seed.mjs điền.
     add('stored', 'info', A[0], A[1], A[2], '', -700, null);
     add('stored', 'info', 'NV-0039', 'Ngô Hải Nam', 'Kinh doanh', '', -36, null, { storedAt: ago(70) });
+    // Nhân viên đã nghỉ việc (118A).
+    add('stored', 'termination', 'NV-0041', 'Phan Gia Bảo', 'Kinh doanh', 'Nhân viên kinh doanh', -2, null, { storedAt: ago(10) });
     return list;
   }
 
@@ -347,17 +395,21 @@
     var missing = REQUIRED.filter(function (r) {
       return r[0] === 'contract' ? !contracts.length : !all.some(function (k) { return k.fields.type === r[0]; });
     }).map(function (r) { return r[1]; });
+    // 118A: đã nghỉ việc thì không còn báo thiếu giấy tờ, hết hạn, sắp hết hạn.
+    var left = leftAt(s, code), gone = !!left && left <= today;
 
     return {
       code: code, name: latest.fields.name, dept: latest.fields.dept, title: latest.fields.title,
       joined: contracts.length ? contracts[0].fields.start : '',
-      state: working ? ['Đang làm việc', 'success'] : future ? ['Chưa vào làm', 'info'] : ['Không còn hợp đồng hiệu lực', 'secondary'],
+      state: gone ? ['Đã nghỉ việc từ ' + date(left), 'dark'] : left ? ['Sắp nghỉ việc ngày ' + date(left), 'warning']
+        : working ? ['Đang làm việc', 'success'] : future ? ['Chưa vào làm', 'info'] : ['Không còn hợp đồng hiệu lực', 'secondary'],
+      left: left, gone: gone,
       contact: cv ? { dob: cv.fields.dob, phone: cv.fields.phone, email: cv.fields.email, from: cv.id } : null,
       info: info ? $extend({ from: info.id }, info.fields) : null,
       salary: paid ? { value: paid.fields.salary, from: paid.id } : null,
-      records: all, missing: missing,
-      expired: health && health.fields.end && health.fields.end < today ? health : null,
-      soon: all.filter(soon)
+      records: all, missing: gone ? [] : missing,
+      expired: !gone && health && health.fields.end && health.fields.end < today ? health : null,
+      soon: gone ? [] : all.filter(soon)
     };
   }
 
@@ -382,6 +434,6 @@
     need: need, direct: direct, label: label, copyOf: copyOf, secret: secret,
     day: day, date: date, plain: plain, text: text, find: find, ofCandidate: ofCandidate, canView: canView, uses: uses, hidden: hidden,
     undated: undated, clean: clean, owner: owner, hasHead: hasHead, route: route, parents: parents, validate: validate, validity: validity,
-    soon: soon, thisMonth: thisMonth, create: create, seed: seed, tasks: tasks, person: person, canViewPerson: canViewPerson, profileUrl: profileUrl
+    soon: soon, thisMonth: thisMonth, leftAt: leftAt, leftCodes: leftCodes, dueForDisposal: dueForDisposal, status: status, create: create, seed: seed, tasks: tasks, person: person, canViewPerson: canViewPerson, profileUrl: profileUrl
   };
 })(window);

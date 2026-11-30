@@ -45,8 +45,11 @@
       db.from('accounts').select('*').order('id').then(check),
       admin ? db.from('audit').select('at, who, email, text').order('id', { ascending: false }).limit(300).then(check) : Promise.resolve([]),
       admin ? Promise.resolve([]) : db.from('skills').select('*').order('name').then(check),
-      secret ? db.from('records_secret').select('id, data').then(check) : Promise.resolve([])
+      secret ? db.from('records_secret').select('id, data').then(check) : Promise.resolve([]),
+      admin ? Promise.resolve([]) : db.from('settings').select('key, value').then(check)
     ]).then(function (r) {
+      var settings = {};
+      r[5].forEach(function (x) { settings[x.key] = x.value; });
       var sec = {};
       r[4].forEach(function (x) { sec[x.id] = x.data || {}; });
       var contracts = r[0].map(function (x) {
@@ -61,6 +64,7 @@
         accounts: r[1].map(function (u) { return { id: u.id, code: u.code || '', name: u.name, email: u.email, role: u.role || '', dept: u.dept || '', active: u.active, pending: u.pending || undefined }; }),
         audit: r[2].reverse().map(function (l) { return { at: l.at, who: l.who + (l.email ? ' (' + l.email + ')' : ''), text: l.text }; }),
         skills: r[3],
+        settings: settings,
         list: [], jobs: [], next: 1, nextJob: 1
       };
       cache.accounts.forEach(function (u) { if (!u.pending) delete u.pending; });
@@ -100,6 +104,12 @@
     var known = {}; (old.skills || []).forEach(function (x) { known[x.name] = true; });
     (now.skills || []).forEach(function (x) {
       if (!known[x.name]) jobs.push(function () { return db.from('skills').insert({ name: x.name, grp: x.grp || 'Khác', synonyms: x.synonyms || [], is_new: true }).then(check); });
+    });
+    // Cài đặt (thời hạn lưu trữ, 119A): chỉ HR ghi.
+    Object.keys(now.settings || {}).forEach(function (key) {
+      if (me.role === 'hr' && !same((old.settings || {})[key], now.settings[key])) {
+        jobs.push(function () { return db.from('settings').upsert({ key: key, value: now.settings[key] }).then(check); });
+      }
     });
     now.audit.slice(old.audit.length).forEach(function (l) {
       jobs.push(function () { return db.from('audit').insert({ who: l.who, text: l.text }).then(check); });
@@ -141,6 +151,54 @@
       audit('Xem ' + c.name + ' ' + k.id);
       return r.data.signedUrl;
     });
+  }
+
+  // Tải ảnh từ link xem rồi đóng chữ chìm tên người tải (89B). Trả về Blob JPEG.
+  function stamp(url) {
+    return new Promise(function (res, rej) {
+      var img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = function () { res(img); };
+      img.onerror = function () { rej(new Error('Không tải được ảnh.')); };
+      img.src = url;
+    }).then(function (img) {
+      var c = document.createElement('canvas'), g = c.getContext('2d');
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      g.drawImage(img, 0, 0);
+      var text = 'Tải bởi ' + (me.name || '') + ' · ' + (me.email || '') + ' · ' + UI.dateTime(new Date());
+      g.save();
+      g.fillStyle = 'rgba(231, 74, 59, .28)';
+      g.font = 'bold ' + Math.round(c.width / 40) + 'px Arial';
+      g.rotate(-0.45);
+      for (var y = 0; y < c.height * 1.6; y += c.width / 5) {
+        for (var x = -c.width; x < c.width * 1.5; x += g.measureText(text).width + 120) g.fillText(text, x, y);
+      }
+      g.restore();
+      return new Promise(function (res) { c.toBlob(res, 'image/jpeg', 0.9); });
+    });
+  }
+
+  // Tải một Blob về máy với tên file cho trước.
+  function saveBlob(blob, name) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+  }
+
+  // Nạp thư viện ngoài khi cần (xuất Excel, nén zip).
+  var libs = {};
+  function lib(src) {
+    if (!libs[src]) {
+      libs[src] = new Promise(function (res, rej) {
+        var el = document.createElement('script');
+        el.src = src; el.onload = res;
+        el.onerror = function () { delete libs[src]; rej(new Error('Không tải được thư viện. Kiểm tra kết nối mạng.')); };
+        document.head.appendChild(el);
+      });
+    }
+    return libs[src];
   }
 
   function upload(bucket, path, blob, type) {
@@ -217,7 +275,7 @@
 
   window.Backend = {
     db: db, boot: boot, login: login, activate: activate, logout: logout, flush: flush, reload: load,
-    fileUrl: fileUrl, upload: upload, audit: audit, message: message,
+    fileUrl: fileUrl, upload: upload, audit: audit, message: message, stamp: stamp, saveFile: saveBlob, lib: lib,
     me: function () { return me; },
     onFail: function (fn) { onFail = fn; }
   };

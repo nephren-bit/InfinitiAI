@@ -110,6 +110,17 @@ if (inf) {
   ok('TP không xem được ảnh phiếu thông tin', !!(await tpc.storage.from('ban-phieu').createSignedUrl(inf.data.files.phieu, 300)).error);
 }
 
+// 119A: thời hạn lưu trữ chỉ HR đặt; mọi vai trò nghiệp vụ đọc được.
+ok('TP đọc được cài đặt', !(await tp.from('settings').select('key')).error);
+if (!READ_ONLY) {
+  r = await hr.from('settings').upsert({key: 'retention', value: {trial: 5}}).select();
+  ok('HR đặt được thời hạn lưu trữ', !r.error && r.data.length === 1, r.error?.message);
+  r = await tp.from('settings').upsert({key: 'retention', value: {trial: 0}}).select();
+  ok('TP không đặt được thời hạn lưu trữ', !!r.error || r.data.length === 0);
+  r = await gd.from('settings').update({value: {trial: 0}}).eq('key', 'retention').select();
+  ok('GĐ không sửa được thời hạn lưu trữ', !!r.error || r.data.length === 0);
+}
+
 // Tài khoản: Admin không tự cấp quyền.
 if (!READ_ONLY) {
 r = await ad.from('accounts').update({role: 'gd'}).eq('id', 'TK1').select();
