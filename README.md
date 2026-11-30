@@ -1,6 +1,6 @@
 # InfinitiAI · Hồ sơ nhân viên
 
-Ứng dụng web lưu trữ hồ sơ nhân viên cho doanh nghiệp vừa và nhỏ. HR tải giấy tờ lên, máy đọc chữ và tự điền form, ảnh CCCD được che. Hồ sơ đi qua Trưởng phòng và Giám đốc duyệt rồi mới vào kho.
+Ứng dụng web lưu trữ hồ sơ nhân viên cho doanh nghiệp vừa và nhỏ. HR tải giấy tờ lên, máy đọc chữ và tự điền form. Hồ sơ đi qua Trưởng phòng và Giám đốc duyệt rồi mới vào kho. Ảnh bản sao CCCD là loại hồ sơ riêng, chỉ HR và Giám đốc xem.
 
 Bản thử nghiệm cho AI Buildathon. **Toàn bộ dữ liệu là dữ liệu giả.**
 
@@ -25,11 +25,11 @@ Mật khẩu chung: `Demo@2026`. Màn đăng nhập có nút điền sẵn cho t
 
 | Nhóm | Nội dung |
 |---|---|
-| Tải hồ sơ | Đọc chữ tiếng Việt ngay trên trình duyệt (Tesseract.js). Tự điền form cho hợp đồng thử việc, hợp đồng lao động, CV, giấy khám sức khỏe, bằng cấp |
-| Che dữ liệu | Chỉ che ảnh CCCD, một bản che chung cho HR, Trưởng phòng, Giám đốc. File gốc chưa che chỉ được ghi vào kho khóa, không ai mở lại qua app |
-| Duyệt | Rà soát (HR) → Trưởng phòng → Giám đốc → Lưu kho. Comment theo từng ô; trả lại thì HR tải bản mới (v2, v3…) |
+| Tải hồ sơ | Đọc chữ tiếng Việt ngay trên trình duyệt (Tesseract.js). Tự điền form cho hợp đồng thử việc, hợp đồng lao động, CV, giấy khám sức khỏe, bằng cấp, bản sao CCCD |
+| Bản sao CCCD | Tải riêng như một hồ sơ. Ảnh nằm ở kho riêng, chỉ HR và Giám đốc xem; Trưởng phòng chỉ thấy thông tin trên form. HR xác nhận là lưu kho, không qua duyệt. Các giấy tờ khác không che nội dung. File gốc chỉ được ghi vào kho khóa, không ai mở lại qua app |
+| Duyệt | Rà soát (HR) → Trưởng phòng → Giám đốc → Lưu kho (trừ bản sao CCCD). Comment theo từng ô; trả lại thì HR tải bản mới (v2, v3…) |
 | Kho | Xem theo phòng ban, loại hồ sơ hoặc theo người. Tìm không cần dấu. Cảnh báo hồ sơ sắp hết hạn |
-| Hồ sơ cá nhân | Tự ghép từ hồ sơ đã lưu kho: thông tin cơ bản, liên hệ, giấy tờ còn thiếu, kỹ năng, mốc thời gian |
+| Hồ sơ cá nhân | Tự ghép từ hồ sơ đã lưu kho: thông tin cơ bản, liên hệ, giấy tờ còn thiếu (hợp đồng, CV, giấy khám, bản sao CCCD), kỹ năng, mốc thời gian |
 | Kỹ năng | Gợi ý từ CV và bằng cấp theo danh mục có từ đồng nghĩa. Tra cứu ai có kỹ năng gì |
 | Bảo mật | Phân quyền trên máy chủ (Postgres RLS). Link xem file hết hạn sau 5 phút. Chữ chìm tên người xem. Mọi lượt xem, tải đều ghi nhật ký |
 
@@ -39,11 +39,11 @@ Mật khẩu chung: `Demo@2026`. Màn đăng nhập có nút điền sẵn cho t
 |---|---|
 | `app/` | Frontend: các trang HTML và `app/assets/*.js` |
 | `app/assets/config.js` | Địa chỉ Supabase và anon key (khóa công khai) |
-| `app/du-lieu-mau/` | 25 hồ sơ giả để thử tải lên, mỗi hồ sơ có bản sạch và bản scan, kèm đáp án |
+| `app/du-lieu-mau/` | 30 hồ sơ giả để thử tải lên (5 người × 6 loại), mỗi hồ sơ có bản sạch và bản scan, kèm đáp án |
 | `supabase/migrations/` | Backend: bảng, hàm, trigger, phân quyền RLS, 3 kho file |
 | `supabase/seed.sql` | Dữ liệu demo cho Supabase chạy trên máy |
 | `supabase/cai-dat-cloud.sql` | Lược đồ và dữ liệu demo gộp thành một file, để dán vào SQL Editor trên cloud |
-| `supabase/cap-nhat-chi-che-cccd.sql` | Cập nhật cho project đã cài trước 30/11/2026: chuyển sang chỉ che ảnh CCCD |
+| `supabase/cap-nhat-*.sql` | Cập nhật cho project đã cài trước 30/11/2026, chạy theo thứ tự trong [HUONG-DAN-TRIEN-KHAI.md](HUONG-DAN-TRIEN-KHAI.md) |
 | `tools/` | Sinh dữ liệu mẫu, tải file mẫu lên, kiểm tra phân quyền (`check-rls.mjs`), test toàn bộ luồng trên Chrome (`e2e.mjs`) |
 | `vendor/`, `css/`, `js/`, `img/` | Giao diện SB Admin 2 |
 

@@ -1,5 +1,6 @@
-/* Đọc chữ (OCR) ngay trên trình duyệt của HR bằng Tesseract.js, rồi dùng quy tắc theo từng loại hồ sơ để điền form
-   và tìm vùng cần che. File không gửi tới dịch vụ AI nào; chỉ tải về bộ dữ liệu tiếng Việt của Tesseract.
+/* Đọc chữ (OCR) ngay trên trình duyệt của HR bằng Tesseract.js, rồi dùng quy tắc theo từng loại hồ sơ để điền form.
+   File không gửi tới dịch vụ AI nào; chỉ tải về bộ dữ liệu tiếng Việt của Tesseract. Không che nội dung nào (103B):
+   ảnh CCCD là loại hồ sơ riêng "Bản sao CCCD", chỉ HR và Giám đốc xem (101B).
    Quy tắc viết cho mẫu giấy tờ của bộ dữ liệu giả (nhãn "Họ và tên:", "Mức lương:"...), chưa đọc được chữ viết tay. */
 (function (window) {
   'use strict';
@@ -11,9 +12,10 @@
 
   var TITLES = {
     trial: 'hop dong thu viec', labor: 'hop dong lao dong', annex: 'phu luc hop dong', nda: 'thoa thuan bao mat',
-    decision: 'quyet dinh nhan su', health: 'giay kham suc khoe', cv: 'so yeu ly lich', degree: 'bang tot nghiep'
+    decision: 'quyet dinh nhan su', health: 'giay kham suc khoe', cv: 'so yeu ly lich', degree: 'bang tot nghiep',
+    idcard: 'ban sao can cuoc'
   };
-  var SUFFIX = { hdtv: 'HĐTV', hdld: 'HĐLĐ', plhd: 'PLHĐ', bmtt: 'BMTT', qd: 'QĐ', gksk: 'GKSK', syll: 'SYLL', bc: 'BC' };
+  var SUFFIX = { hdtv: 'HĐTV', hdld: 'HĐLĐ', plhd: 'PLHĐ', bmtt: 'BMTT', qd: 'QĐ', gksk: 'GKSK', syll: 'SYLL', bc: 'BC', cccd: 'CCCD' };
 
   var loaded = {};
   function script(src) {
@@ -208,7 +210,13 @@
     else if (f.dept && deptChosen && f.dept !== deptChosen) notes.push('File ghi phòng ' + f.dept + ', khác phòng HR đã chọn (' + deptChosen + ').');
     put('title', after(lines, ['chuc danh', 'chuc vu']));
 
-    var term = after(lines, type === 'cv' ? ['ngay lap'] : type === 'degree' ? ['ngay cap'] : ['thoi han']);
+    if (type === 'idcard') {
+      // Bản sao CCCD: ngày cấp và ngày hết giá trị in trên thẻ.
+      var issued = after(lines, ['ngay cap']), until = after(lines, ['co gia tri den']);
+      if (issued && dates(issued.value)[0]) { f.start = dates(issued.value)[0]; conf.start = issued.conf; }
+      if (until && dates(until.value)[0]) { f.end = dates(until.value)[0]; conf.end = until.conf; }
+    }
+    var term = type === 'idcard' ? null : after(lines, type === 'cv' ? ['ngay lap'] : type === 'degree' ? ['ngay cap'] : ['thoi han']);
     if (term) {
       var ds = dates(term.value);
       if (ds[0]) { f.start = ds[0]; conf.start = term.conf; }
@@ -235,8 +243,7 @@
     C.FIELDS.forEach(function (d) {
       var key = d[0];
       if (key === 'type' || !C.uses(type, key)) return;
-      var must = ['no', 'code', 'name', 'dept', 'title', 'start'].indexOf(key) >= 0 || (key === 'end' && type === 'trial') || (key === 'parent' && type === 'annex');
-      if (!fields[key]) { if (must) flags[key] = 'Không tìm thấy'; }
+      if (!fields[key]) { if (C.need(type, key)) flags[key] = 'Không tìm thấy'; }
       else if ((conf[key] || 0) < LOW) flags[key] = 'AI đọc chưa chắc';
     });
     if (fields.code && !/^NV-\d{4,}$/.test(fields.code)) flags.code = 'AI đọc chưa chắc';
@@ -250,54 +257,19 @@
     return { fields: fields, flags: flags, skills: skills, notes: notes, confidence: avg, detected: detected };
   }
 
-  /* ---------- Vùng che ---------- */
+  /* ---------- Bản lưu ---------- */
 
-  function rect(box, page, pad) {
-    pad = pad || 6;
-    return { page: page, x: box.x0 - pad, y: box.y0 - pad, w: box.x1 - box.x0 + 2 * pad, h: box.y1 - box.y0 + 2 * pad };
-  }
-
-  // Chỉ che ảnh CCCD (98A). Một bản che duy nhất cho HR, Trưởng phòng, Giám đốc.
-  function plan(res, type) {
-    var luu = [], warnings = [], idFound = false;
-    res.pages.forEach(function (p, pi) {
-      var W = p.canvas.width, H = p.canvas.height;
-      var head = -1;
-      p.lines.forEach(function (l, li) { if (head < 0 && /can cuoc|cuoc cong dan|cccd|chung minh nhan dan/.test(plain(l.text))) head = li; });
-      if (head >= 0) {
-        idFound = true;
-        var top = p.lines[head].box.y1 + 8;
-        var below = p.lines.filter(function (l) { return l.box.y0 > top && l.box.y1 < H * 0.9; });
-        var bottom = Math.max(top + H * 0.25, below.length ? Math.max.apply(null, below.map(function (l) { return l.box.y1; })) + H * 0.04 : 0);
-        luu.push({ page: pi, x: W * 0.05, y: top, w: W * 0.9, h: Math.min(bottom, H * 0.92) - top, kind: 'id' });
-      }
-    });
-    if (C.WITH_ID.indexOf(type) >= 0 && !idFound) {
-      if (res.pages.length > 1) {
-        res.pages.slice(1).forEach(function (p, i) { luu.push({ page: i + 1, x: 0, y: 0, w: p.canvas.width, h: p.canvas.height, kind: 'id' }); });
-        warnings.push('Không nhận ra trang CCCD nên đã che toàn bộ từ trang 2. Hãy kiểm tra.');
-      } else {
-        warnings.push('Loại hồ sơ này thường kèm ảnh CCCD nhưng không thấy trang CCCD trong file.');
-      }
-    }
-    return { luu: luu, warnings: warnings, found: { id: idFound } };
-  }
-
-  function lineRect(res, ref) { var l = res.pages[ref.page].lines[ref.index]; return rect(l.box, ref.page); }
-
-  // Ghép các trang thành một ảnh JPEG, tô đen các vùng che.
-  function render(res, rects) {
+  // Ghép các trang thành một ảnh JPEG để xem trong app (không che, 103B).
+  function render(res) {
     var W = Math.max.apply(null, res.pages.map(function (p) { return p.canvas.width; }));
     var gap = 16, H = res.pages.reduce(function (n, p) { return n + p.canvas.height; }, 0) + gap * (res.pages.length - 1);
     var out = blank(W, H), g = out.getContext('2d'), y = 0, offsets = [];
     g.fillStyle = '#858796'; g.fillRect(0, 0, W, H);
     res.pages.forEach(function (p) { offsets.push(y); g.drawImage(p.canvas, 0, y); y += p.canvas.height + gap; });
-    g.fillStyle = '#000';
-    rects.forEach(function (r) { g.fillRect(r.x, offsets[r.page] + r.y, r.w, r.h); });
     return new Promise(function (res2) {
       out.toBlob(function (blob) { res2({ blob: blob, width: W, height: H, offsets: offsets }); }, 'image/jpeg', 0.85);
     });
   }
 
-  window.OCR = { read: read, extract: extract, plan: plan, render: render, lineRect: lineRect, findSkills: findSkills };
+  window.OCR = { read: read, extract: extract, render: render, findSkills: findSkills };
 })(window);

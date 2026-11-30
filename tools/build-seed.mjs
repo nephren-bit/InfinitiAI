@@ -26,9 +26,9 @@ const records = base.contracts.map(k => {
   const r = JSON.parse(JSON.stringify(k));
   if (r.status === 'mask') r.status = 'review';
   delete r.simulated;
-  r.files = {luu: r.id + '/luu.jpg', goc: r.id + '/goc.pdf'};
+  // Bản xem: bản sao CCCD ở kho ban-cccd (chỉ HR, Giám đốc), loại khác ở kho ban-luu. Không che (103B).
+  r.files = r.fields.type === 'idcard' ? {cccd: r.id + '/cccd.jpg', goc: r.id + '/goc.pdf'} : {luu: r.id + '/luu.jpg', goc: r.id + '/goc.pdf'};
   r.skills = skillsOf(r.fields);
-  r.log = [{at: r.log[0].at, who: 'Hành chính-HR', text: 'Tải hồ sơ v1, đã che ảnh CCCD'}];
   return r;
 });
 const byId = Object.fromEntries(records.map(r => [r.id, r]));
@@ -76,8 +76,8 @@ if (ONLY_SQL) process.exit(0);
 const c = await launch();
 await c.size(794, 1123, 1.5);
 
-async function render(rec, mask, parentNo) {
-  await c.setHtml(documentHtml(rec, {mask, parentNo}));
+async function render(rec, parentNo) {
+  await c.setHtml(documentHtml(rec, {parentNo}));
 }
 const parentNoOf = r => r.fields.parent ? (byId[r.fields.parent] || {fields: {}}).fields.no : '';
 
@@ -85,14 +85,15 @@ fs.rmSync(OUT, {recursive: true, force: true});
 for (const r of records) {
   const dir = path.join(OUT, r.id);
   fs.mkdirSync(dir, {recursive: true});
-  await render(r, '', parentNoOf(r));
+  await render(r, parentNoOf(r));
   fs.writeFileSync(path.join(dir, 'goc.pdf'), await c.pdf());
-  await render(r, 'luu', parentNoOf(r));
-  fs.writeFileSync(path.join(dir, 'luu.jpg'), await c.shot('jpeg', 80));
+  fs.writeFileSync(path.join(dir, r.fields.type === 'idcard' ? 'cccd.jpg' : 'luu.jpg'), await c.shot('jpeg', 80));
 }
+// Danh mục để upload-seed-files tìm đúng file khi mã hồ sơ trên máy chủ khác máy (cloud đã có hồ sơ tải thêm).
+fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(records.map(r => ({id: r.id, code: r.fields.code, type: r.fields.type, no: r.fields.no})), null, 1));
 console.log('seed files:', records.length);
 
-// Bộ file thử tải lên: 5 người mới × 5 loại (94B), bản sạch và bản scan, kèm đáp án.
+// Bộ file thử tải lên: 5 người mới × 6 loại (94B, 104A), bản sạch và bản scan, kèm đáp án.
 const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 const year = new Date().getFullYear();
 const people = [
@@ -102,7 +103,7 @@ const people = [
   ['NV-0034', 'Võ Ngọc Hân', 'Hành chính-HR', 'Chuyên viên nhân sự'],
   ['NV-0035', 'Đặng Quốc Bảo', 'CNTT', 'Kỹ sư kiểm thử']
 ];
-const TYPES = [['trial', 'HĐTV', 5, 65], ['labor', 'HĐLĐ', 66, 431], ['cv', 'SYLL', -3, null], ['health', 'GKSK', -10, 355], ['degree', 'BC', -900, null]];
+const TYPES = [['trial', 'HĐTV', 5, 65], ['labor', 'HĐLĐ', 66, 431], ['cv', 'SYLL', -3, null], ['health', 'GKSK', -10, 355], ['degree', 'BC', -900, null], ['idcard', '', -1200, 4600]];
 fs.rmSync(SAMPLE, {recursive: true, force: true});
 fs.mkdirSync(path.join(SAMPLE, 'sach'), {recursive: true});
 fs.mkdirSync(path.join(SAMPLE, 'scan'), {recursive: true});
@@ -112,11 +113,12 @@ for (const [code, name, dept, title] of people) {
   for (const [type, suffix, from, to] of TYPES) {
     n++;
     const p = personOf(code, {dept});
-    const fields = {type, no: `${n}/${year}/${suffix}`, code, name, dept, title, start: day(from), end: to === null ? '' : day(to), parent: '',
+    const card = type === 'idcard';
+    const fields = {type, no: card ? '' : `${n}/${year}/${suffix}`, code, name, dept, title: card ? '' : title, start: day(from), end: to === null ? '' : day(to), parent: '',
       dob: type === 'cv' ? p.dob : '', phone: type === 'cv' ? p.phone : '', email: type === 'cv' ? p.email : ''};
     const rec = {id: '', fields};
     const file = `${code}-${type}.pdf`;
-    await render(rec, '', '');
+    await render(rec, '');
     fs.writeFileSync(path.join(SAMPLE, 'sach', file), await c.pdf());
     const pages = await c.ev('document.querySelectorAll(".page").length');
     const urls = [];
@@ -134,15 +136,16 @@ for (const [code, name, dept, title] of people) {
     await c.setHtml(`<!doctype html><html><head><style>@page{size:A4;margin:0}body{margin:0}img{display:block;width:794px;height:1123px;page-break-after:always}img:last-child{page-break-after:auto}</style></head><body>${scanned.map(u => `<img src="${u}">`).join('')}</body></html>`);
     await c.ev('Promise.all([...document.images].map(i => i.decode())).then(() => 1)');
     fs.writeFileSync(path.join(SAMPLE, 'scan', file), await c.pdf());
-    answers.push({file, fields: Object.assign({}, fields, {dob: p.dob}), salary: ['trial', 'labor'].includes(type) ? p.salary : '', skills: skillsOf(fields)});
+    answers.push({file, fields: Object.assign({}, fields, {dob: p.dob}), cccd: ['trial', 'labor', 'cv', 'idcard'].includes(type) ? p.cccd : '',
+      salary: ['trial', 'labor'].includes(type) ? p.salary : '', skills: skillsOf(fields)});
   }
 }
 fs.writeFileSync(path.join(SAMPLE, 'dap-an.json'), JSON.stringify(answers, null, 1));
-const TNAME = {trial: 'Hợp đồng thử việc', labor: 'Hợp đồng lao động', cv: 'Sơ yếu lý lịch, CV', health: 'Giấy khám sức khỏe', degree: 'Bằng cấp, chứng chỉ'};
+const TNAME = {trial: 'Hợp đồng thử việc', labor: 'Hợp đồng lao động', cv: 'Sơ yếu lý lịch, CV', health: 'Giấy khám sức khỏe', degree: 'Bằng cấp, chứng chỉ', idcard: 'Bản sao CCCD'};
 fs.writeFileSync(path.join(SAMPLE, 'index.html'), `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>File mẫu để thử</title><link rel="icon" href="data:,"><link href="../../css/sb-admin-2.min.css" rel="stylesheet"></head>
 <body class="bg-light"><main class="container py-4"><h1 class="h3 text-gray-800">File hồ sơ mẫu để thử tải lên</h1>
-<p>Toàn bộ là <b>dữ liệu giả</b>, có chữ chìm "MẪU". 5 nhân viên mới × 5 loại hồ sơ. Bản <b>sạch</b> là PDF tạo từ máy tính; bản <b>scan</b> là ảnh nghiêng, nhòe như máy scan, để thử độ chính xác khi đọc chữ.
+<p>Toàn bộ là <b>dữ liệu giả</b>, có chữ chìm "MẪU". 5 nhân viên mới × 6 loại hồ sơ. Bản sao CCCD chọn loại "Bản sao CCCD" khi tải lên: ảnh chỉ HR và Giám đốc xem, HR xác nhận là lưu kho. Bản <b>sạch</b> là PDF tạo từ máy tính; bản <b>scan</b> là ảnh nghiêng, nhòe như máy scan, để thử độ chính xác khi đọc chữ.
 Đáp án đúng ở <a href="dap-an.json">dap-an.json</a>.</p>
 <div class="table-responsive"><table class="table table-bordered bg-white"><thead><tr><th>Nhân viên</th><th>Loại hồ sơ</th><th>Bản sạch</th><th>Bản scan</th></tr></thead><tbody>
 ${answers.map(a => `<tr><td>${a.fields.name}<div class="small">${a.fields.code} · ${a.fields.dept}</div></td><td>${TNAME[a.fields.type]}</td><td><a href="sach/${a.file}" download>Tải</a></td><td><a href="scan/${a.file}" download>Tải</a></td></tr>`).join('\n')}

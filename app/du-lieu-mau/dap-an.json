@@ -15,6 +15,7 @@
    "phone": "",
    "email": ""
   },
+  "cccd": "001094245489",
   "salary": "9.500.000",
   "skills": []
  },
@@ -34,6 +35,7 @@
    "phone": "",
    "email": ""
   },
+  "cccd": "001094245489",
   "salary": "9.500.000",
   "skills": []
  },
@@ -53,6 +55,7 @@
    "phone": "0941 347 843",
    "email": "nv0031@example.com"
   },
+  "cccd": "001094245489",
   "salary": "",
   "skills": [
    "SQL",
@@ -77,6 +80,7 @@
    "phone": "",
    "email": ""
   },
+  "cccd": "",
   "salary": "",
   "skills": []
  },
@@ -96,16 +100,37 @@
    "phone": "",
    "email": ""
   },
+  "cccd": "",
   "salary": "",
   "skills": [
    "Tiếng Anh"
   ]
  },
  {
+  "file": "NV-0031-idcard.pdf",
+  "fields": {
+   "type": "idcard",
+   "no": "",
+   "code": "NV-0031",
+   "name": "Trần Minh Khôi",
+   "dept": "CNTT",
+   "title": "",
+   "start": "2023-08-18",
+   "end": "2039-07-05",
+   "parent": "",
+   "dob": "1992-08-13",
+   "phone": "",
+   "email": ""
+  },
+  "cccd": "001094245489",
+  "salary": "",
+  "skills": []
+ },
+ {
   "file": "NV-0032-trial.pdf",
   "fields": {
    "type": "trial",
-   "no": "106/2026/HĐTV",
+   "no": "107/2026/HĐTV",
    "code": "NV-0032",
    "name": "Lê Thu Trang",
    "dept": "Kinh doanh",
@@ -117,6 +142,7 @@
    "phone": "",
    "email": ""
   },
+  "cccd": "001094253408",
   "salary": "11.000.000",
   "skills": []
  },
@@ -124,7 +150,7 @@
   "file": "NV-0032-labor.pdf",
   "fields": {
    "type": "labor",
-   "no": "107/2026/HĐLĐ",
+   "no": "108/2026/HĐLĐ",
    "code": "NV-0032",
    "name": "Lê Thu Trang",
    "dept": "Kinh doanh",
@@ -136,6 +162,7 @@
    "phone": "",
    "email": ""
   },
+  "cccd": "001094253408",
   "salary": "11.000.000",
   "skills": []
  },
@@ -143,7 +170,7 @@
   "file": "NV-0032-cv.pdf",
   "fields": {
    "type": "cv",
-   "no": "108/2026/SYLL",
+   "no": "109/2026/SYLL",
    "code": "NV-0032",
    "name": "Lê Thu Trang",
    "dept": "Kinh doanh",
@@ -155,6 +182,7 @@
    "phone": "0942 384 896",
    "email": "nv0032@example.com"
   },
+  "cccd": "001094253408",
   "salary": "",
   "skills": [
    "Chăm sóc khách hàng",
@@ -167,7 +195,7 @@
   "file": "NV-0032-health.pdf",
   "fields": {
    "type": "health",
-   "no": "109/2026/GKSK",
+   "no": "110/2026/GKSK",
    "code": "NV-0032",
    "name": "Lê Thu Trang",
    "dept": "Kinh doanh",
@@ -179,6 +207,7 @@
    "phone": "",
    "email": ""
   },
+  "cccd": "",
   "salary": "",
   "skills": []
  },
@@ -186,7 +215,7 @@
   "file": "NV-0032-degree.pdf",
   "fields": {
    "type": "degree",
-   "no": "110/2026/BC",
+   "no": "111/2026/BC",
    "code": "NV-0032",
    "name": "Lê Thu Trang",
    "dept": "Kinh doanh",
@@ -198,16 +227,37 @@
    "phone": "",
    "email": ""
   },
+  "cccd": "",
   "salary": "",
   "skills": [
    "Tiếng Anh"
   ]
  },
  {
+  "file": "NV-0032-idcard.pdf",
+  "fields": {
+   "type": "idcard",
+   "no": "",
+   "code": "NV-0032",
+   "name": "Lê Thu Trang",
+   "dept": "Kinh doanh",
+   "title": "",
+   "start": "2023-08-18",
+   "end": "2039-07-05",
+   "parent": "",
+   "dob": "1999-09-16",
+   "phone": "",
+   "email": ""
+  },
+  "cccd": "001094253408",
+  "salary": "",
+  "skills": []
+ },
+ {
   "file": "NV-0033-trial.pdf",
   "fields": {
    "type": "trial",
-   "no": "111/2026/HĐTV",
+   "no": "113/2026/HĐTV",
    "code": "NV-0033",
    "name": "Phạm Đức Anh",
    "dept": "Kế toán",
@@ -219,6 +269,7 @@
    "phone": "",
    "email": ""
   },
+  "cccd": "001094261327",
   "salary": "12.500.000",
   "skills": []
  },
@@ -226,7 +277,7 @@
   "file": "NV-0033-labor.pdf",
   "fields": {
    "type": "labor",
-   "no": "112/2026/HĐLĐ",
+   "no": "114/2026/HĐLĐ",
    "code": "NV-0033",
    "name": "Phạm Đức Anh",
    "dept": "Kế toán",
@@ -238,6 +289,7 @@
    "phone": "",
    "email": ""
   },
+  "cccd": "001094261327",
   "salary": "12.500.000",
   "skills": []
  },
@@ -245,7 +297,7 @@
   "file": "NV-0033-cv.pdf",
   "fields": {
    "type": "cv",
-   "no": "113/2026/SYLL",
+   "no": "115/2026/SYLL",
    "code": "NV-0033",
    "name": "Phạm Đức Anh",
    "dept": "Kế toán",
@@ -257,6 +309,7 @@
    "phone": "0943 421 949",
    "email": "nv0033@example.com"
   },
+  "cccd": "001094261327",
   "salary": "",
   "skills": [
    "Báo cáo tài chính",
@@ -268,7 +321,7 @@
   "file": "NV-0033-health.pdf",
   "fields": {
    "type": "health",
-   "no": "114/2026/GKSK",
+   "no": "116/2026/GKSK",
    "code": "NV-0033",
    "name": "Phạm Đức Anh",
    "dept": "Kế toán",
@@ -280,6 +333,7 @@
    "phone": "",
    "email": ""
   },
+  "cccd": "",
   "salary": "",
   "skills": []
  },
@@ -287,7 +341,7 @@
   "file": "NV-0033-degree.pdf",
   "fields": {
    "type": "degree",
-   "no": "115/2026/BC",
+   "no": "117/2026/BC",
    "code": "NV-0033",
    "name": "Phạm Đức Anh",
    "dept": "Kế toán",
@@ -299,16 +353,37 @@
    "phone": "",
    "email": ""
   },
+  "cccd": "",
   "salary": "",
   "skills": [
    "Tiếng Anh"
   ]
  },
  {
+  "file": "NV-0033-idcard.pdf",
+  "fields": {
+   "type": "idcard",
+   "no": "",
+   "code": "NV-0033",
+   "name": "Phạm Đức Anh",
+   "dept": "Kế toán",
+   "title": "",
+   "start": "2023-08-18",
+   "end": "2039-07-05",
+   "parent": "",
+   "dob": "1991-10-19",
+   "phone": "",
+   "email": ""
+  },
+  "cccd": "001094261327",
+  "salary": "",
+  "skills": []
+ },
+ {
   "file": "NV-0034-trial.pdf",
   "fields": {
    "type": "trial",
-   "no": "116/2026/HĐTV",
+   "no": "119/2026/HĐTV",
    "code": "NV-0034",
    "name": "Võ Ngọc Hân",
    "dept": "Hành chính-HR",
@@ -320,6 +395,7 @@
    "phone": "",
    "email": ""
   },
+  "cccd": "001094269246",
   "salary": "14.000.000",
   "skills": []
  },
@@ -327,7 +403,7 @@
   "file": "NV-0034-labor.pdf",
   "fields": {
    "type": "labor",
-   "no": "117/2026/HĐLĐ",
+   "no": "120/2026/HĐLĐ",
    "code": "NV-0034",
    "name": "Võ Ngọc Hân",
    "dept": "Hành chính-HR",
@@ -339,6 +415,7 @@
    "phone": "",
    "email": ""
   },
+  "cccd": "001094269246",
   "salary": "14.000.000",
   "skills": []
  },
@@ -346,7 +423,7 @@
   "file": "NV-0034-cv.pdf",
   "fields": {
    "type": "cv",
-   "no": "118/2026/SYLL",
+   "no": "121/2026/SYLL",
    "code": "NV-0034",
    "name": "Võ Ngọc Hân",
    "dept": "Hành chính-HR",
@@ -358,6 +435,7 @@
    "phone": "0944 458 102",
    "email": "nv0034@example.com"
   },
+  "cccd": "001094269246",
   "salary": "",
   "skills": [
    "Word",
@@ -370,7 +448,7 @@
   "file": "NV-0034-health.pdf",
   "fields": {
    "type": "health",
-   "no": "119/2026/GKSK",
+   "no": "122/2026/GKSK",
    "code": "NV-0034",
    "name": "Võ Ngọc Hân",
    "dept": "Hành chính-HR",
@@ -382,6 +460,7 @@
    "phone": "",
    "email": ""
   },
+  "cccd": "",
   "salary": "",
   "skills": []
  },
@@ -389,7 +468,7 @@
   "file": "NV-0034-degree.pdf",
   "fields": {
    "type": "degree",
-   "no": "120/2026/BC",
+   "no": "123/2026/BC",
    "code": "NV-0034",
    "name": "Võ Ngọc Hân",
    "dept": "Hành chính-HR",
@@ -401,16 +480,37 @@
    "phone": "",
    "email": ""
   },
+  "cccd": "",
   "salary": "",
   "skills": [
    "Tiếng Anh"
   ]
  },
  {
+  "file": "NV-0034-idcard.pdf",
+  "fields": {
+   "type": "idcard",
+   "no": "",
+   "code": "NV-0034",
+   "name": "Võ Ngọc Hân",
+   "dept": "Hành chính-HR",
+   "title": "",
+   "start": "2023-08-18",
+   "end": "2039-07-05",
+   "parent": "",
+   "dob": "1998-11-22",
+   "phone": "",
+   "email": ""
+  },
+  "cccd": "001094269246",
+  "salary": "",
+  "skills": []
+ },
+ {
   "file": "NV-0035-trial.pdf",
   "fields": {
    "type": "trial",
-   "no": "121/2026/HĐTV",
+   "no": "125/2026/HĐTV",
    "code": "NV-0035",
    "name": "Đặng Quốc Bảo",
    "dept": "CNTT",
@@ -422,6 +522,7 @@
    "phone": "",
    "email": ""
   },
+  "cccd": "001094277165",
   "salary": "15.500.000",
   "skills": []
  },
@@ -429,7 +530,7 @@
   "file": "NV-0035-labor.pdf",
   "fields": {
    "type": "labor",
-   "no": "122/2026/HĐLĐ",
+   "no": "126/2026/HĐLĐ",
    "code": "NV-0035",
    "name": "Đặng Quốc Bảo",
    "dept": "CNTT",
@@ -441,6 +542,7 @@
    "phone": "",
    "email": ""
   },
+  "cccd": "001094277165",
   "salary": "15.500.000",
   "skills": []
  },
@@ -448,7 +550,7 @@
   "file": "NV-0035-cv.pdf",
   "fields": {
    "type": "cv",
-   "no": "123/2026/SYLL",
+   "no": "127/2026/SYLL",
    "code": "NV-0035",
    "name": "Đặng Quốc Bảo",
    "dept": "CNTT",
@@ -460,6 +562,7 @@
    "phone": "0945 495 155",
    "email": "nv0035@example.com"
   },
+  "cccd": "001094277165",
   "salary": "",
   "skills": [
    "Docker",
@@ -472,7 +575,7 @@
   "file": "NV-0035-health.pdf",
   "fields": {
    "type": "health",
-   "no": "124/2026/GKSK",
+   "no": "128/2026/GKSK",
    "code": "NV-0035",
    "name": "Đặng Quốc Bảo",
    "dept": "CNTT",
@@ -484,6 +587,7 @@
    "phone": "",
    "email": ""
   },
+  "cccd": "",
   "salary": "",
   "skills": []
  },
@@ -491,7 +595,7 @@
   "file": "NV-0035-degree.pdf",
   "fields": {
    "type": "degree",
-   "no": "125/2026/BC",
+   "no": "129/2026/BC",
    "code": "NV-0035",
    "name": "Đặng Quốc Bảo",
    "dept": "CNTT",
@@ -503,9 +607,30 @@
    "phone": "",
    "email": ""
   },
+  "cccd": "",
   "salary": "",
   "skills": [
    "Tiếng Anh"
   ]
+ },
+ {
+  "file": "NV-0035-idcard.pdf",
+  "fields": {
+   "type": "idcard",
+   "no": "",
+   "code": "NV-0035",
+   "name": "Đặng Quốc Bảo",
+   "dept": "CNTT",
+   "title": "",
+   "start": "2023-08-18",
+   "end": "2039-07-05",
+   "parent": "",
+   "dob": "1990-12-25",
+   "phone": "",
+   "email": ""
+  },
+  "cccd": "001094277165",
+  "salary": "",
+  "skills": []
  }
 ]

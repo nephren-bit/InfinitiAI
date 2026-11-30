@@ -1,6 +1,6 @@
 /* Luật nghiệp vụ và dữ liệu giả của phần Hồ sơ nhân viên (lưu trữ, không có bước ký).
-   Không lưu trường lương hay ảnh CCCD: hai thông tin này chỉ có trên file gốc.
-   Ảnh CCCD bị che với mọi người; các thông tin khác không che (98A, 100B). */
+   Không lưu trường lương hay số CCCD. Không che nội dung nào trên file (103B).
+   Ảnh CCCD là loại hồ sơ riêng "Bản sao CCCD": chỉ HR và Giám đốc xem ảnh (101B), HR xác nhận là lưu kho luôn (102B). */
 (function (window) {
   'use strict';
 
@@ -12,20 +12,21 @@
     decision: 'Quyết định nhân sự',
     health: 'Giấy khám sức khỏe',
     cv: 'Sơ yếu lý lịch, CV',
-    degree: 'Bằng cấp, chứng chỉ'
+    degree: 'Bằng cấp, chứng chỉ',
+    idcard: 'Bản sao CCCD'
   };
 
   // Ký hiệu cuối số văn bản mẫu.
-  var SUFFIX = { trial: 'HĐTV', labor: 'HĐLĐ', annex: 'PLHĐ', nda: 'BMTT', decision: 'QĐ', health: 'GKSK', cv: 'SYLL', degree: 'BC' };
+  var SUFFIX = { trial: 'HĐTV', labor: 'HĐLĐ', annex: 'PLHĐ', nda: 'BMTT', decision: 'QĐ', health: 'GKSK', cv: 'SYLL', degree: 'BC', idcard: 'CCCD' };
 
   // Loại không có thời hạn: trong kho hiện "Lưu trữ" (54A).
   var UNDATED = ['cv', 'degree'];
   // Loại có dòng lương trên file gốc.
   var PAID = ['trial', 'labor', 'annex', 'decision'];
-  // Loại có trang ảnh CCCD đính kèm.
-  var WITH_ID = ['trial', 'labor', 'cv'];
-  // Mỗi nhân viên cần đủ các nhóm này (66A).
-  var REQUIRED = [['contract', 'Hợp đồng thử việc hoặc lao động'], ['cv', 'Sơ yếu lý lịch, CV'], ['health', 'Giấy khám sức khỏe']];
+  // Loại không qua Trưởng phòng, Giám đốc: HR xác nhận là lưu kho (102B).
+  var DIRECT = ['idcard'];
+  // Mỗi nhân viên cần đủ các nhóm này (66A, 104A).
+  var REQUIRED = [['contract', 'Hợp đồng thử việc hoặc lao động'], ['cv', 'Sơ yếu lý lịch, CV'], ['health', 'Giấy khám sức khỏe'], ['idcard', 'Bản sao CCCD']];
 
   // [nhãn, màu, bước trên thanh tiến độ]
   var STATUS = {
@@ -70,9 +71,27 @@
   // Trường nào có trên form của loại này.
   function uses(type, key) {
     if (CV_ONLY.indexOf(key) >= 0) return type === 'cv';
+    // Bản sao CCCD không có số văn bản và chức danh.
+    if (type === 'idcard' && (key === 'no' || key === 'title')) return false;
     if (key === 'parent') return type === 'annex';
     if (key === 'end') return !undated(type);
     return true;
+  }
+
+  // Ô bắt buộc của loại này.
+  function need(type, key) {
+    if (!uses(type, key)) return false;
+    if (['no', 'code', 'name', 'dept', 'title', 'start'].indexOf(key) >= 0) return true;
+    return (key === 'end' && type === 'trial') || (key === 'parent' && type === 'annex');
+  }
+
+  function direct(type) { return DIRECT.indexOf(type) >= 0; }
+
+  // Tên ô theo loại: bản sao CCCD ghi ngày cấp và ngày hết giá trị của thẻ.
+  function label(type, key) {
+    if (type === 'idcard' && key === 'start') return 'Ngày cấp';
+    if (type === 'idcard' && key === 'end') return 'Có giá trị đến';
+    return FIELDS.filter(function (d) { return d[0] === key; })[0][1];
   }
 
   // 100B: không còn trường nào bị ẩn theo vai trò.
@@ -107,6 +126,7 @@
 
   // Bước kế tiếp khi HR gửi duyệt, hoặc lý do không gửi được (47A).
   function route(s, f) {
+    if (direct(f.type)) return { to: 'stored' };
     var u = owner(s, f.code);
     if (u && u.role === 'gd') return { error: 'Hồ sơ của Giám đốc chưa được hỗ trợ ở bản demo, để tránh tự duyệt.' };
     if (u && u.role === 'tp') return { to: 'gd', self: true };
@@ -127,7 +147,7 @@
   }
 
   function validate(s, k, f) {
-    if (!TYPES[f.type] || !f.no || !f.code || !f.name || !f.dept || !f.title || !f.start) return 'Cần nhập đủ các ô bắt buộc.';
+    if (!TYPES[f.type] || FIELDS.some(function (d) { return need(f.type, d[0]) && !f[d[0]]; })) return 'Cần nhập đủ các ô bắt buộc.';
     if (!/^NV-\d{4,}$/.test(f.code)) return 'Mã nhân viên có dạng NV-0001.';
     if (f.type === 'trial' && !f.end) return 'Hợp đồng thử việc cần ngày hết hạn.';
     if (f.end && f.end <= f.start) return 'Ngày hết hạn phải sau ngày hiệu lực.';
@@ -136,7 +156,7 @@
     if (f.dob && f.dob >= day()) return 'Ngày sinh phải trước hôm nay.';
 
     var others = s.contracts.filter(function (o) { return o.id !== k.id && o.status !== 'cancelled'; });
-    if (others.some(function (o) { return plain(o.fields.no) === plain(f.no); })) return 'Số văn bản đã tồn tại.';
+    if (f.no && others.some(function (o) { return plain(o.fields.no) === plain(f.no); })) return 'Số văn bản đã tồn tại.';
 
     // Mã nhân viên phân biệt những người trùng tên, nên một mã chỉ được gắn với một người.
     var u = owner(s, f.code);
@@ -191,7 +211,7 @@
     s.contracts.push({
       id: id, candidate: '', status: 'mask', at: new Date().toISOString(), file: o.file, version: 1, simulated: true,
       fields: fields, doc: Object.assign({}, fields), flags: {}, checked: {}, masks: [], comments: [],
-      log: [{ at: new Date().toISOString(), who: 'Hành chính-HR', text: 'Tải hồ sơ v1, hệ thống đã che ảnh CCCD và lương' }]
+      log: [{ at: new Date().toISOString(), who: 'Hành chính-HR', text: 'Tải hồ sơ v1' }]
     });
     return id;
   }
@@ -210,7 +230,7 @@
         id: 'HS-' + String(n).padStart(4, '0'), candidate: '', status: status, at: ago(5), file: 'ho-so-' + n + '.pdf', version: 1,
         fields: fields, doc: Object.assign({}, fields), flags: {}, checked: {}, masks: [], comments: [],
         storedAt: status === 'stored' ? new Date(day(start) + 'T09:00:00').toISOString() : '',
-        log: [{ at: ago(30), who: 'Hành chính-HR', text: 'Tải hồ sơ v1, hệ thống đã che ảnh CCCD và lương' }]
+        log: [{ at: ago(30), who: 'Hành chính-HR', text: type === 'idcard' ? 'Tải bản sao CCCD v1, HR xác nhận và lưu kho' : 'Tải hồ sơ v1' }]
       }, extra || {}));
       return list[list.length - 1];
     }
@@ -261,6 +281,9 @@
     add('stored', 'trial', 'NV-0041', 'Phan Gia Bảo', 'Kinh doanh', 'Nhân viên kinh doanh', -10, 50, { candidate: 'UV-0041', storedAt: ago(30) });
     add('stored', 'labor', 'NV-0002', 'Lê Quang Minh', 'Kinh doanh', 'Trưởng phòng Kinh doanh', -300, 430, { self: true });
     add('stored', 'nda', 'NV-0008', 'Mai Phương Thảo', 'Hành chính-HR', 'Trưởng phòng Hành chính-HR', -100, null, { self: true });
+    // Bản sao CCCD (101B, 102B): ngày cấp và ngày hết giá trị của thẻ.
+    add('stored', 'idcard', A[0], A[1], A[2], '', -1900, 5400, { storedAt: new Date(day(-700) + 'T09:00:00').toISOString() });
+    add('stored', 'idcard', 'NV-0039', 'Ngô Hải Nam', 'Kinh doanh', '', -800, 6100, { storedAt: ago(70) });
     return list;
   }
 
@@ -273,7 +296,10 @@
   function person(s, code) {
     var all = s.contracts.filter(function (k) { return k.status === 'stored' && k.fields.code === code; }).sort(byStart);
     if (!all.length) return null;
-    var today = day(), latest = all.filter(function (k) { return k.fields.start <= today; }).pop() || all[all.length - 1];
+    // Phòng ban, chức danh lấy từ hồ sơ công việc mới nhất; bản sao CCCD không có chức danh.
+    var work = all.filter(function (k) { return !direct(k.fields.type); });
+    if (!work.length) work = all;
+    var today = day(), latest = work.filter(function (k) { return k.fields.start <= today; }).pop() || work[work.length - 1];
     var contracts = all.filter(function (k) { return k.fields.type === 'trial' || k.fields.type === 'labor'; });
     var cv = all.filter(function (k) { return k.fields.type === 'cv'; }).pop();
     var health = all.filter(function (k) { return k.fields.type === 'health'; }).pop();
@@ -312,7 +338,7 @@
   }
 
   window.Contracts = {
-    TYPES: TYPES, STATUS: STATUS, STEPS: STEPS, FIELDS: FIELDS, PAID: PAID, WITH_ID: WITH_ID, REQUIRED: REQUIRED,
+    TYPES: TYPES, STATUS: STATUS, STEPS: STEPS, FIELDS: FIELDS, PAID: PAID, REQUIRED: REQUIRED, need: need, direct: direct, label: label,
     day: day, date: date, plain: plain, text: text, find: find, ofCandidate: ofCandidate, canView: canView, uses: uses, hidden: hidden,
     undated: undated, clean: clean, owner: owner, hasHead: hasHead, route: route, parents: parents, validate: validate, validity: validity,
     soon: soon, thisMonth: thisMonth, create: create, seed: seed, tasks: tasks, person: person, canViewPerson: canViewPerson, profileUrl: profileUrl

@@ -4,10 +4,11 @@
 export const TITLES = {
   trial: 'HỢP ĐỒNG THỬ VIỆC', labor: 'HỢP ĐỒNG LAO ĐỘNG', annex: 'PHỤ LỤC HỢP ĐỒNG LAO ĐỘNG',
   nda: 'THỎA THUẬN BẢO MẬT THÔNG TIN', decision: 'QUYẾT ĐỊNH NHÂN SỰ', health: 'GIẤY KHÁM SỨC KHỎE',
-  cv: 'SƠ YẾU LÝ LỊCH', degree: 'BẰNG TỐT NGHIỆP ĐẠI HỌC'
+  cv: 'SƠ YẾU LÝ LỊCH', degree: 'BẰNG TỐT NGHIỆP ĐẠI HỌC', idcard: 'BẢN SAO CĂN CƯỚC CÔNG DÂN'
 };
 export const PAID = ['trial', 'labor', 'annex', 'decision'];
-export const WITH_ID = ['trial', 'labor', 'cv'];
+// Loại ghi số CCCD bằng chữ trong nội dung (không kèm ảnh thẻ).
+export const WITH_ID_NO = ['trial', 'labor', 'cv'];
 const BODY = {
   trial: 'Người lao động làm thử việc theo vị trí nêu trên, tuân thủ nội quy lao động và quy định của Công ty trong thời gian thử việc.',
   labor: 'Hai bên cam kết thực hiện đúng các điều khoản của hợp đồng lao động này và các quy định của pháp luật lao động hiện hành.',
@@ -16,6 +17,7 @@ const BODY = {
   decision: 'Quyết định có hiệu lực kể từ ngày ký. Phòng Hành chính-HR và các phòng ban liên quan chịu trách nhiệm thi hành.',
   health: 'Kết luận: Đủ sức khỏe để làm việc. Không phát hiện bệnh lý ảnh hưởng đến công việc.',
   cv: 'Tôi xin cam đoan những lời khai trên là đúng sự thật và chịu trách nhiệm về nội dung đã khai.',
+  idcard: 'Bản sao y bản chính, nộp kèm hồ sơ nhân viên.',
   degree: 'Hình thức đào tạo: Chính quy. Bằng được cấp theo quy định của Bộ Giáo dục và Đào tạo.'
 };
 const SKILLS = {
@@ -79,45 +81,56 @@ h1 { margin: 44px 0 6px; text-align: center; font-size: 25px; letter-spacing: .5
 .photo { width: 120px; height: 160px; background: #b9c4cf; border: 1px solid #889; display: flex; align-items: center; justify-content: center; font: 13px Arial }
 .card .t { font: 700 16px Arial; margin-bottom: 10px }
 .card p { margin: 0 0 6px; font-size: 16px }
-.mask-luu .m-id { background: #000 !important; color: #000 !important; border-color: #000 }
-.mask-luu .m-id * { visibility: hidden }
+.card.back { margin-top: 26px; display: block }
+.note { margin-top: 40px; font-size: 18px; line-height: 1.6 }
 `;
 
 function page(inner, foot) {
   return `<section class="page"><div class="wm">MẪU</div>${inner}<div class="foot">${foot}</div></section>`;
 }
 
+// Bản photocopy CCCD (mặt trước, mặt sau) kèm ghi chú của HR.
+function idcardHtml(rec) {
+  const f = rec.fields, p = personOf(f.code, f);
+  const foot = `Tài liệu mẫu cho buổi demo · ${rec.id || ''} · dữ liệu giả`;
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><style>${CSS}</style></head><body>${page(`
+    <h1>${TITLES.idcard}</h1><p class="no">(Mẫu giả, không phải giấy tờ thật)</p>
+    <div class="card"><div class="photo">ẢNH MẪU</div><div>
+      <div class="t">CĂN CƯỚC CÔNG DÂN · MẪU</div>
+      <p>Số: ${p.cccd}</p><p>Họ và tên: ${f.name}</p><p>Ngày sinh: ${vnDate(p.dob)}</p><p>Quê quán: ${p.home}</p>
+      <p>Có giá trị đến: ${vnDate(f.end)}</p>
+    </div></div>
+    <div class="card back"><p>Đặc điểm nhận dạng: Nốt ruồi cách 2 cm dưới mắt trái</p><p>Ngày cấp: ${vnDate(f.start)}</p><p>Cục trưởng Cục Cảnh sát quản lý hành chính về trật tự xã hội</p></div>
+    <div class="note"><p class="ln">Kèm hồ sơ nhân viên: ${f.code}</p><p class="ln">Phòng ban: ${f.dept}</p><p class="body">${BODY.idcard}</p></div>`, foot)}</body></html>`;
+}
+
 // rec: { id, fields: {type,no,code,name,dept,title,start,end,parent,dob,phone,email} }, parentNo: số văn bản hợp đồng gốc
 export function documentHtml(rec, opts = {}) {
   const f = rec.fields, p = personOf(f.code, f), t = f.type;
+  if (t === 'idcard') return idcardHtml(rec);
   const lines = [
     `Họ và tên: ${f.name}`,
     `Mã nhân viên: ${f.code}`,
-    ['m-dob', `Ngày sinh: ${vnDate(p.dob)}`],
-    `Phòng ban: ${f.dept}`,
-    `Chức danh: ${f.title}`
+    `Ngày sinh: ${vnDate(p.dob)}`
   ];
+  // 103B: số CCCD ghi bằng chữ, không che.
+  if (WITH_ID_NO.includes(t)) lines.push(`Số CCCD: ${p.cccd}`);
+  lines.push(`Phòng ban: ${f.dept}`, `Chức danh: ${f.title}`);
   if (t === 'cv') lines.push(`Ngày lập: ${vnDate(f.start)}`, `Điện thoại: ${p.phone}`, `Email: ${p.email}`, `Học vấn: Đại học, ${p.major}`, `Kỹ năng: ${p.skills.join(', ')}`);
   else if (t === 'degree') lines.push(`Ngày cấp: ${vnDate(f.start)}`, `Chuyên ngành: ${p.major}`, 'Xếp loại tốt nghiệp: Khá', `Chứng chỉ kèm theo: ${p.cert}`);
   else lines.push(`Thời hạn: từ ngày ${vnDate(f.start)}` + (f.end ? ` đến ngày ${vnDate(f.end)}` : ', không xác định thời hạn'));
-  if (PAID.includes(t)) lines.push(['m-pay', `Mức lương: ${p.salary} đồng/tháng`]);
+  if (PAID.includes(t)) lines.push(`Mức lương: ${p.salary} đồng/tháng`);
   if (t === 'annex') lines.push(`Kèm theo hợp đồng số: ${opts.parentNo || ''}`);
 
   const foot = `Tài liệu mẫu cho buổi demo · ${rec.id || ''} · dữ liệu giả`;
   const first = page(`
     <div class="hd"><div><b>CÔNG TY TNHH MINH HỌA</b>Phòng Hành chính-HR</div><div><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b>Độc lập - Tự do - Hạnh phúc</div></div>
     <h1>${TITLES[t]}</h1><p class="no">Số: ${f.no}</p>
-    ${lines.map(l => Array.isArray(l) ? `<p class="ln ${l[0]}">${l[1]}</p>` : `<p class="ln">${l}</p>`).join('')}
+    ${lines.map(l => `<p class="ln">${l}</p>`).join('')}
     <p class="body">${BODY[t]}</p>
     <div class="sign"><div>NGƯỜI LAO ĐỘNG<span>(đã ký)</span></div><div>ĐẠI DIỆN CÔNG TY<span>(đã ký, đóng dấu)</span></div></div>`, foot);
-  const id = WITH_ID.includes(t) ? page(`
-    <p class="idh">BẢN SAO CĂN CƯỚC CÔNG DÂN (ĐÍNH KÈM)</p>
-    <div class="card m-id"><div class="photo">ẢNH MẪU</div><div>
-      <div class="t">CĂN CƯỚC CÔNG DÂN · MẪU</div>
-      <p>Số: ${p.cccd}</p><p>Họ và tên: ${f.name}</p><p>Ngày sinh: ${vnDate(p.dob)}</p><p>Quê quán: ${p.home}</p><p>Có giá trị đến: 31/12/2040</p>
-    </div></div>`, foot) : '';
   return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><style>${CSS}</style></head>
-    <body class="${opts.mask ? 'mask-' + opts.mask : ''}">${first}${id}</body></html>`;
+    <body>${first}</body></html>`;
 }
 
 // Biến ảnh chụp các trang thành bản "scan": nghiêng nhẹ, xám, nhòe, có hạt.

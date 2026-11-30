@@ -48,7 +48,7 @@ try {
   await go('chi-tiet-hop-dong.html?id=HS-0014&from=kho');
   ok('HR xem bản lưu (ảnh tải được)', await wait("(document.querySelector('#docImg img')||{}).naturalWidth > 500", 15000));
   ok('Có chữ chìm tên người xem', /Nguyễn Thanh Hà/.test(await c.ev("document.querySelector('.doc-mark').innerText")));
-  ok('HR chỉ có bản che CCCD và nút tải về', await c.ev("!document.querySelector('[data-doc=tp]') && !!document.querySelector('#downloadDoc')"));
+  ok('HR xem bản lưu, có nút tải về', await c.ev("!!document.querySelector('[data-doc=luu]') && !!document.querySelector('#downloadDoc')"));
   await shot('02-xem-ban-luu');
 
   // Tải file mẫu: hợp đồng lao động bản sạch
@@ -58,7 +58,7 @@ try {
     await c.ev(`(() => { $('#contractFile').trigger('change'); $('#cType').val('${type}').trigger('change'); $('#cDept').val('${dept}').trigger('change'); return 1 })()`);
     const t = Date.now();
     await click('[data-act=read]');
-    const done = await wait("!!document.querySelector('#maskOk')", 180000);
+    const done = await wait("!!document.querySelector('#copyTitle')", 180000);
     ok(`${label}: đọc xong`, done, ((Date.now() - t) / 1000).toFixed(0) + ' giây');
     return done;
   }
@@ -71,18 +71,14 @@ try {
 
   const labor = answers.find(a => a.file === 'NV-0031-labor.pdf');
   if (await upload('sach/NV-0031-labor.pdf', 'labor', 'CNTT', 'HĐLĐ bản sạch')) {
-    await shot('03-kiem-tra-vung-che');
-    const found = await text('#uploadCard .alert');
-    ok('Tự che ảnh CCCD, không che lương', /ảnh CCCD/.test(found) && !/mức lương/.test(found), found.split('\n')[0]);
-    ok('Chỉ một bản che, không có vùng bấm che thêm', await c.ev("document.querySelectorAll('.ocr-stage img').length === 1 && !document.querySelector('.ocr-line')"));
-    await click('[data-act=send]');
-    ok('Chưa tick kiểm tra thì không tải lên', /Cần xác nhận/.test(await text('#notice')));
-    await click('#maskOk');
+    await shot('03-xem-truoc');
+    ok('Không che nội dung: một ảnh xem trước, không còn ô xác nhận che', await c.ev("document.querySelectorAll('.ocr-stage img').length === 1 && !document.querySelector('#maskOk')"));
+    ok('Bản lưu cho HR, Trưởng phòng, Giám đốc', /Bản lưu/.test(await text('#copyTitle')));
     await click('[data-act=send]');
     ok('Tải lên xong, sang màn rà soát', await wait("/chi-tiet-hop-dong/.test(location.pathname) && !!document.querySelector('#cf-no')", 30000));
     const id = await c.ev("new URLSearchParams(location.search).get('id')");
     const k = await state(`Contracts.find(s, '${id}')`);
-    ok('Hồ sơ mới ở bước rà soát, có file gốc và bản che', k && k.status === 'review' && k.files && k.files.goc && k.files.luu && !k.files.tp, id);
+    ok('Hồ sơ mới ở bước rà soát, có file gốc và bản lưu', k && k.status === 'review' && k.files && k.files.goc && k.files.luu && !k.files.cccd, id);
     compare('HĐLĐ bản sạch', k.fields, labor);
     await wait("(document.querySelector('#docImg img')||{}).naturalWidth > 500", 15000);
     await shot('04-ra-soat');
@@ -95,8 +91,8 @@ try {
 
     ok('TP CNTT đăng nhập', await login('tp.cntt@example.com'));
     await go('chi-tiet-hop-dong.html?id=' + id);
-    ok('TP xem bản che CCCD, không có nút tải về', await c.ev("!!document.querySelector('[data-doc=luu]') && !document.querySelector('#downloadDoc')"));
-    ok('TP xem được bản che', await wait("(document.querySelector('#docImg img')||{}).naturalWidth > 500", 15000));
+    ok('TP xem bản lưu, không có nút tải về', await c.ev("!!document.querySelector('[data-doc=luu]') && !document.querySelector('#downloadDoc')"));
+    ok('TP xem được bản lưu', await wait("(document.querySelector('#docImg img')||{}).naturalWidth > 500", 15000));
     await shot('05-tp-xac-nhan');
     await click('[data-act=approve]');
     await sleep(1500);
@@ -109,13 +105,10 @@ try {
     ok('GĐ đồng ý, đã lưu kho', (await state(`Contracts.find(s, '${id}').status`)) === 'stored');
   }
 
-  // CV bản scan: đọc chữ, gợi ý kỹ năng, che CCCD
+  // CV bản scan: đọc chữ, gợi ý kỹ năng
   ok('HR đăng nhập lại', await login('hr@example.com'));
   const cv = answers.find(a => a.file === 'NV-0032-cv.pdf');
   if (await upload('scan/NV-0032-cv.pdf', 'cv', 'Kinh doanh', 'CV bản scan')) {
-    const found = await text('#uploadCard .alert');
-    ok('CV scan: che CCCD, không che ngày sinh', /ảnh CCCD/.test(found) && !/ngày sinh/.test(found), found.split('\n')[0]);
-    await click('#maskOk');
     await click('[data-act=send]');
     await wait("/chi-tiet-hop-dong/.test(location.pathname) && !!document.querySelector('#cf-no')", 30000);
     const id = await c.ev("new URLSearchParams(location.search).get('id')");
@@ -131,10 +124,45 @@ try {
     await shot('06-ky-nang');
   }
 
+  // Bản sao CCCD (101B, 102B, 104A): ảnh chỉ HR và Giám đốc xem, HR xác nhận là lưu kho.
+  const card = answers.find(a => a.file === 'NV-0031-idcard.pdf');
+  if (await upload('sach/NV-0031-idcard.pdf', 'idcard', 'CNTT', 'Bản sao CCCD')) {
+    ok('Bản sao CCCD: báo chỉ HR và Giám đốc xem', /chỉ HR và Giám đốc/.test(await text('#copyTitle')));
+    await click('[data-act=send]');
+    ok('Bản sao CCCD: sang màn rà soát', await wait("/chi-tiet-hop-dong/.test(location.pathname) && !!document.querySelector('#cf-code')", 30000));
+    const id = await c.ev("new URLSearchParams(location.search).get('id')");
+    const k = await state(`Contracts.find(s, '${id}')`);
+    ok('Bản sao CCCD: ảnh ở kho riêng', k.files && k.files.cccd && !k.files.luu, JSON.stringify(k.files));
+    compare('Bản sao CCCD', k.fields, card);
+    ok('Bản sao CCCD: không có ô số văn bản, chức danh', await c.ev("document.querySelector('[data-row=no]').hidden && document.querySelector('[data-row=title]').hidden"));
+    ok('Bản sao CCCD: báo lưu kho luôn', /lưu kho luôn/.test(await text('#routeInfo')));
+    await c.ev("document.querySelectorAll('[data-check]').forEach(e => e.checked = true)");
+    await click('[data-act=submit]');
+    await sleep(1500);
+    ok('Bản sao CCCD: HR xác nhận là lưu kho', (await state(`Contracts.find(s, '${id}').status`)) === 'stored', await text('#notice'));
+    await go('chi-tiet-hop-dong.html?id=' + id + '&from=kho');
+    ok('HR xem ảnh bản sao CCCD', await wait("(document.querySelector('#docImg img')||{}).naturalWidth > 500", 15000));
+    await shot('07-ban-sao-cccd');
+
+    ok('TP CNTT đăng nhập lại', await login('tp.cntt@example.com'));
+    await go('chi-tiet-hop-dong.html?id=' + id + '&from=kho');
+    ok('TP thấy thông tin nhưng không thấy ảnh CCCD', (await c.ev("!!document.querySelector('#cccdLocked') && !document.querySelector('#docImg')")) && /NV-0031/.test(await text('#main')));
+    ok('GĐ đăng nhập lại', await login('giamdoc@example.com'));
+    await go('chi-tiet-hop-dong.html?id=' + id + '&from=kho');
+    ok('GĐ xem ảnh bản sao CCCD', await wait("(document.querySelector('#docImg img')||{}).naturalWidth > 500", 15000));
+    ok('HR đăng nhập lần ba', await login('hr@example.com'));
+  }
+
+  // Giấy tờ bắt buộc có bản sao CCCD (104A)
+  await go('ho-so-nhan-vien.html?code=NV-0013');
+  ok('Hồ sơ cá nhân báo thiếu bản sao CCCD', /Thiếu Bản sao CCCD/.test(await text('#warnings')));
+  await go('ho-so-nhan-vien.html?code=NV-0012');
+  ok('NV-0012 có bản sao CCCD, chức danh lấy từ hồ sơ công việc', !/Bản sao CCCD/.test(await text('#warnings')) && /Trưởng nhóm phát triển/.test(await text('[data-info=title]')));
+
   // Các màn khác
   await go('ky-nang.html?q=tieng anh');
   ok('Tra kỹ năng không dấu ra người', await c.ev("document.querySelectorAll('#skillResult tbody tr td a').length > 0"), await text('#skillCount'));
-  await shot('07-tra-ky-nang');
+  await shot('08-tra-ky-nang');
   await go('ho-so-nhan-vien.html?code=NV-0012');
   ok('Hồ sơ cá nhân có kỹ năng', /Excel|SQL|JavaScript|Python|Git|React|Docker|Tiếng Anh/.test(await text('#profileSkills')));
   await go('kho-hop-dong.html');
@@ -150,8 +178,8 @@ try {
   ok('Admin vào màn tài khoản', /tai-khoan/.test(await c.ev('location.pathname')));
   await click('[data-view=audit]');
   const log = await text('#main');
-  ok('Nhật ký có lượt xem file và đăng nhập', /Xem bản che CCCD/.test(log) && /Đăng nhập/.test(log));
-  await shot('08-nhat-ky');
+  ok('Nhật ký có lượt xem bản lưu, bản sao CCCD và đăng nhập', /Xem bản lưu/.test(log) && /Xem bản sao CCCD/.test(log) && /Đăng nhập/.test(log));
+  await shot('09-nhat-ky');
 } catch (e) {
   fail++;
   console.log('ABORT', e.message);

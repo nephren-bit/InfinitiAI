@@ -94,9 +94,10 @@
   }
 
   // Link xem file có hạn 5 phút; mỗi lần cấp link được ghi nhật ký (88A). Bản gốc không bao giờ cấp link.
+  // Bản sao CCCD nằm ở kho ban-cccd: máy chủ chỉ cấp link cho HR và Giám đốc (101B).
   var links = {};
   function fileUrl(k, copy) {
-    var bucket = 'ban-luu';
+    var bucket = copy === 'cccd' ? 'ban-cccd' : 'ban-luu';
     var p = k.files && k.files[copy];
     if (!p) return Promise.reject(new Error('Hồ sơ chưa có file.'));
     var key = bucket + '/' + p, hit = links[key];
@@ -104,7 +105,7 @@
     return db.storage.from(bucket).createSignedUrl(p, LINK_SECONDS).then(function (r) {
       if (r.error) throw r.error;
       links[key] = { url: r.data.signedUrl, until: Date.now() + (LINK_SECONDS - 30) * 1000 };
-      audit('Xem bản che CCCD ' + k.id);
+      audit((copy === 'cccd' ? 'Xem bản sao CCCD ' : 'Xem bản lưu ') + k.id);
       return r.data.signedUrl;
     });
   }

@@ -1,4 +1,5 @@
-/* Màn Chi tiết hồ sơ nhân viên: kiểm tra vùng che, form, comment, duyệt, lưu kho */
+/* Màn Chi tiết hồ sơ nhân viên: xem file, form, comment, duyệt, lưu kho.
+   Không che nội dung (103B). Ảnh bản sao CCCD chỉ HR và Giám đốc xem (101B). */
 (function ($) {
   'use strict';
 
@@ -11,6 +12,7 @@
   function approving() { return (s.role === 'tp' && k.status === 'tp') || (s.role === 'gd' && k.status === 'gd'); }
   function checkingMask() { return s.role === 'hr' && k.status === 'mask'; }
   function canOriginal() { return s.role === 'hr' || s.role === 'gd'; }
+  function isIdcard() { return k.fields.type === 'idcard'; }
 
   /* ---------- Tài liệu ---------- */
 
@@ -22,10 +24,11 @@
     decision: 'Quyết định có hiệu lực từ ngày ký. Các phòng ban liên quan thi hành.',
     health: 'Kết luận: Đủ sức khỏe làm việc.',
     cv: 'Quá trình học tập và công tác: theo bản khai kèm theo.',
-    degree: 'Xếp loại tốt nghiệp: Khá. Hình thức đào tạo: Chính quy.'
+    degree: 'Xếp loại tốt nghiệp: Khá. Hình thức đào tạo: Chính quy.',
+    idcard: 'Bản sao căn cước công dân kèm hồ sơ nhân viên.'
   };
 
-  // Chỉ che ảnh CCCD với mọi người (98A); các dòng HR chọn che thêm thì vẽ vệt đen ở bản che.
+  // Bản mô phỏng khi hồ sơ chưa có file thật; các dòng HR chọn che thêm thì vẽ vệt đen.
   function paper(original) {
     var d = k.doc, type = d.type;
     function span(key) { return '<span data-src="' + key + '">' + (esc(C.text({ role: 'hr', contracts: s.contracts }, key, d[key])) || '—') + '</span>'; }
@@ -58,11 +61,15 @@
           ? '<button type="button" class="doc-line maskable" data-line="' + r[0] + '" title="Bấm để che hoặc bỏ che">' + body + '</button>'
           : '<p class="doc-line">' + body + '</p>';
       }).join('') +
-      (C.WITH_ID.indexOf(type) >= 0 ? '<div class="id-photo" data-id-photo>' + icon('id-card', 'mr-2') + 'Ảnh CCCD đính kèm · đã che với mọi người</div>' : '') +
       '<p class="text-center mt-4 mb-0 small">BẢN LƯU TRỮ v' + k.version + '</p></div>';
   }
 
-  function copies() { return [['luu', 'Bản che CCCD']]; }
+  // Bản xem trong app: bản sao CCCD chỉ HR, Giám đốc; loại khác là bản lưu cho cả ba vai trò.
+  function copies() {
+    if (isIdcard()) return canOriginal() ? [['cccd', 'Bản sao CCCD']] : [];
+    return [['luu', 'Bản lưu']];
+  }
+  function copyName() { return isIdcard() ? 'bản sao CCCD' : 'bản lưu'; }
   function shownCopy() { return copies().some(function (c) { return c[0] === view; }) ? view : copies()[0][0]; }
 
   function mark() {
@@ -75,7 +82,7 @@
     box.html('<p class="text-center small py-5 mb-0">Đang lấy link xem…</p>');
     Backend.fileUrl(k, copy).then(function (url) {
       if (shownCopy() !== copy) return;
-      box.html('<img src="' + esc(url) + '" alt="' + 'Bản che CCCD của ' + k.id + '">' + mark());
+      box.html('<img src="' + esc(url) + '" alt="' + esc(C.TYPES[k.fields.type]) + ' ' + k.id + '">' + mark());
     }).catch(function (e) {
       box.html('<p class="text-center text-danger small py-5 mb-0">Không lấy được file: ' + esc(Backend.message(e)) + '</p>');
     });
@@ -108,16 +115,20 @@
       c.toBlob(function (blob) {
         var a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = k.id + '-ban-che-cccd.jpg';
+        a.download = k.id + (isIdcard() ? '-ban-sao-cccd.jpg' : '-ban-luu.jpg');
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
       }, 'image/jpeg', 0.9);
-      Backend.audit('Tải về bản che CCCD ' + k.id + ' (có chữ chìm)');
+      Backend.audit('Tải về ' + copyName() + ' ' + k.id + ' (có chữ chìm)');
       UI.toast('Đã tải về, file có chữ chìm tên bạn.');
     }).catch(function (e) { UI.toast(Backend.message(e), 'danger'); });
   }
 
   function documentCard() {
+    if (k.files && !copies().length) {
+      return UI.card('Tài liệu · v' + k.version, '<div class="alert alert-secondary small mb-0" id="cccdLocked">' + icon('lock', 'mr-1') +
+        'Ảnh bản sao CCCD chỉ HR và Giám đốc được xem. Bạn xem được thông tin trên form.</div>');
+    }
     if (k.files) {
       var cur = shownCopy();
       return UI.card('Tài liệu · v' + k.version,
@@ -125,15 +136,15 @@
           return '<li class="nav-item"><a href="#" class="nav-link py-1' + (t[0] === cur ? ' active' : '') + '" data-doc="' + t[0] + '">' + t[1] + '</a></li>';
         }).join('') + '</ul>' + (canOriginal() ? '<button type="button" class="btn btn-sm btn-outline-primary" id="downloadDoc">' + icon('download', 'mr-1') + 'Tải về</button>' : '') + '</div>' +
         '<div class="doc-view p-2"><div class="doc-img" id="docImg"></div></div>' +
-        '<div class="small mt-2 text-break">' + 'Ảnh CCCD đã che. ' +
-          'Link xem do máy chủ cấp, hết hạn sau 5 phút, mỗi lần mở đều ghi nhật ký. File gốc chưa che nằm trong kho khóa, không mở trong app.</div>');
+        '<div class="small mt-2 text-break">' + (isIdcard() ? 'Ảnh bản sao CCCD chỉ HR và Giám đốc xem. ' : '') +
+          'Link xem do máy chủ cấp, hết hạn sau 5 phút, mỗi lần mở đều ghi nhật ký. File gốc nằm trong kho khóa, không mở trong app.</div>');
     }
     var shown = !canOriginal() ? 'masked' : view || (checkingMask() ? 'masked' : 'original');
     return UI.card('Tài liệu · v' + k.version,
       '<ul class="nav nav-pills mb-3">' + (canOriginal() ? [['original', 'File gốc'], ['masked', 'Bản che']] : [['masked', 'Bản che']]).map(function (t) {
         return '<li class="nav-item"><a href="#" class="nav-link py-1' + (t[0] === shown ? ' active' : '') + '" data-doc="' + t[0] + '">' + t[1] + '</a></li>';
       }).join('') + '</ul><div class="doc-view" id="docView">' + paper(shown === 'original') + '</div>' +
-      '<div class="small mt-2 text-break">' + (canOriginal() ? esc(k.file) + ' · ' : 'Bản che của ' + k.id + '. ') + 'Ảnh CCCD luôn bị che.' + '</div>');
+      '<div class="small mt-2 text-break">' + (canOriginal() ? esc(k.file) : 'Bản che của ' + k.id + '.') + '</div>');
   }
 
   /* ---------- Form và comment ---------- */
@@ -168,10 +179,7 @@
     return '<input' + attr + ' type="' + kind + '" value="' + esc(value) + '" maxlength="120"' + (key === 'code' ? ' placeholder="NV-0001"' : '') + '>';
   }
 
-  function required(key, type) {
-    if (['end', 'parent', 'dob', 'phone', 'email'].indexOf(key) < 0) return true;
-    return (key === 'end' && type === 'trial') || (key === 'parent' && type === 'annex');
-  }
+  function required(key, type) { return C.need(type, key); }
 
   function infoCard() {
     var edit = editable(), approve = approving(), f = k.fields;
@@ -183,12 +191,12 @@
       var value = edit ? input(key, f) : '<div class="font-weight-bold text-gray-800 text-break pt-1" data-value="' + key + '">' +
         (hide ? '<span class="text-gray-500 font-weight-normal">Ẩn với Trưởng phòng</span>' : esc(C.text(s, key, f[key])) || '—') + '</div>';
       return '<div class="contract-field row" data-row="' + key + '"' + (C.uses(f.type, key) ? '' : ' hidden') + '>' +
-        '<div class="col-md-7"><label class="small mb-1"' + (edit ? ' for="cf-' + key + '"' : '') + '>' + def[1] + '<span data-star>' + star + '</span></label>' + value +
+        '<div class="col-md-7"><label class="small mb-1"' + (edit ? ' for="cf-' + key + '"' : '') + '><span data-label>' + C.label(f.type, key) + '</span><span data-star>' + star + '</span></label>' + value +
           (edit && why ? '<div class="custom-control custom-checkbox small mt-1"><input class="custom-control-input" type="checkbox" id="chk-' + key + '" data-check="' + key + '"' + (k.checked[key] ? ' checked' : '') + '>' +
             '<label class="custom-control-label" for="chk-' + key + '">' + esc(why) + ' · đã kiểm tra</label></div>' : '') +
         '</div><div class="col-md-5">' + threads(key) +
           (approve && !hide ? '<button class="btn btn-link btn-sm p-0" data-note="' + key + '">' + icon('comment-medical', 'mr-1') + 'Comment</button>' +
-            '<textarea class="form-control form-control-sm" rows="2" data-new-comment="' + key + '" aria-label="Comment cho ' + def[1] + '" hidden></textarea>' : '') +
+            '<textarea class="form-control form-control-sm" rows="2" data-new-comment="' + key + '" aria-label="Comment cho ' + C.label(f.type, key) + '" hidden></textarea>' : '') +
         '</div></div>';
     }).join('');
 
@@ -245,9 +253,9 @@
   function taskCard() {
     if (!checkingMask()) return '';
     return UI.card('Kiểm tra vùng che trước khi gửi AI',
-      '<p class="small">Hệ thống đã che ảnh CCCD với mọi người. So với file gốc; nếu còn sót thông tin nhạy cảm, bấm vào dòng đó ở bản che để che thêm.</p>' +
+      '<p class="small">So với file gốc; nếu có thông tin nhạy cảm, bấm vào dòng đó ở bản che để che.</p>' +
       '<div class="custom-control custom-checkbox"><input class="custom-control-input" type="checkbox" id="maskOk">' +
-      '<label class="custom-control-label" for="maskOk">Đã kiểm tra: ảnh CCCD đã che</label></div>');
+      '<label class="custom-control-label" for="maskOk">Đã kiểm tra vùng che</label></div>');
   }
 
   /* ---------- Khung trang ---------- */
@@ -255,7 +263,8 @@
   function steps() {
     var at = C.STATUS[k.status][2], failed = k.status === 'returned' || k.status === 'cancelled';
     return '<ol class="steps">' + C.STEPS.map(function (name, i) {
-      var skip = k.self && i === 1 && at > 1;
+      // Hồ sơ của Trưởng phòng bỏ bước Trưởng phòng; bản sao CCCD bỏ cả hai bước duyệt (102B).
+      var skip = (k.self && i === 1 && at > 1) || (C.direct(k.fields.type) && (i === 1 || i === 2) && at > 2);
       var cls = i < at ? 'ok' : i === at ? (failed ? 'fail' : 'now') : '';
       var mark = skip ? icon('forward') : i < at ? icon('check') : i === at && failed ? icon('times') : i + 1;
       return '<li class="' + cls + '"><b>' + mark + '</b>' + name + (skip ? '<br>(bỏ qua)' : '') + '</li>';
@@ -269,6 +278,9 @@
     }
     if (k.status === 'tp' && !C.hasHead(s, k.fields.dept)) {
       html += '<div class="alert alert-danger small">Phòng này hiện không có Trưởng phòng hoạt động. Cần Admin mở hoặc cấp tài khoản.</div>';
+    }
+    if (isIdcard() && k.status !== 'stored') {
+      html += '<div class="alert alert-info small" id="directAlert">Bản sao CCCD không qua Trưởng phòng, Giám đốc: HR xác nhận form là lưu kho.</div>';
     }
     if (k.status === 'stored') {
       html += '<div class="alert alert-success small" id="storedAlert">Đã lưu kho, chỉ xem, không sửa được. Có giấy tờ mới thì tải lên thành hồ sơ mới.</div>';
@@ -326,7 +338,7 @@
       (s.role === 'hr' ? UI.modal('cancelModal', 'Hủy lượt tải này?', '<p class="mb-0">Hồ sơ dừng quy trình và không khôi phục được.</p>', button('cancel', 'Hủy lượt tải', 'danger', 'times')) : '') +
       '');
     if (editable()) routeInfo();
-    if (k.files) loadDoc();
+    if (k.files && copies().length) loadDoc();
   }
 
   function values() {
@@ -347,7 +359,8 @@
   function routeInfo() {
     var r = C.route(s, values());
     $('#routeInfo').attr('class', 'small mt-3 text-' + (r.error ? 'danger' : 'primary'))
-      .text(r.error || (r.self ? 'Xác nhận xong chuyển thẳng Giám đốc (hồ sơ của Trưởng phòng).' : 'Xác nhận xong chuyển Trưởng phòng ' + values().dept + '.'));
+      .text(r.error || (r.to === 'stored' ? 'Xác nhận xong lưu kho luôn (bản sao CCCD không qua duyệt).'
+        : r.self ? 'Xác nhận xong chuyển thẳng Giám đốc (hồ sơ của Trưởng phòng).' : 'Xác nhận xong chuyển Trưởng phòng ' + values().dept + '.'));
   }
 
   function change(text, fn) {
@@ -433,7 +446,9 @@
       var key = $(this).data('field'), v = values();
       if (key === 'type') {
         C.FIELDS.forEach(function (d) {
-          $('[data-row="' + d[0] + '"]').prop('hidden', !C.uses(v.type, d[0])).find('[data-star]').text(required(d[0], v.type) ? ' *' : '');
+          var row = $('[data-row="' + d[0] + '"]').prop('hidden', !C.uses(v.type, d[0]));
+          row.find('[data-star]').text(required(d[0], v.type) ? ' *' : '');
+          row.find('[data-label]').text(C.label(v.type, d[0]));
         });
       }
       if (key === 'code' || key === 'type') $('#cf-parent').replaceWith(input('parent', v));
@@ -473,7 +488,7 @@
         case 'maskDone':
           if (!$('#maskOk').prop('checked')) return fail('Cần xác nhận đã kiểm tra vùng che.');
           view = '';
-          change('Đã gửi cho AI trích xuất (ảnh CCCD đã che)', function (x) { x.status = 'review'; });
+          change('Đã gửi cho AI trích xuất', function (x) { x.status = 'review'; });
           break;
 
         case 'saveDraft':
@@ -500,11 +515,12 @@
           if ($('[data-row]:not([hidden]) [data-check]:not(:checked)').length) return fail('Còn ô AI đánh dấu chưa được kiểm tra.');
           if (k.comments.some(function (m) { return !m.resolved; })) return fail('Cần xử lý hết comment trước khi gửi lại.');
           var route = C.route(s, v);
-          change(route.to === 'tp' ? 'Đã xác nhận, chuyển Trưởng phòng' : 'Đã xác nhận, chuyển thẳng Giám đốc', function (x, now) {
+          change(route.to === 'stored' ? 'HR xác nhận, đã lưu kho' : route.to === 'tp' ? 'Đã xác nhận, chuyển Trưởng phòng' : 'Đã xác nhận, chuyển thẳng Giám đốc', function (x, now) {
             if (C.validate(now, x, v) || C.route(now, v).to !== route.to) return false;
             keepForm(x, v, ticked);
             x.status = route.to;
             x.self = !!route.self;
+            if (route.to === 'stored') x.storedAt = new Date().toISOString();
             delete x.tpOk;
             delete x.gdOk;
           });

@@ -15,8 +15,8 @@ const gd = await as('giamdoc@example.com');
 const ad = await as('admin@example.com');
 
 const all = await rows(hr);
-ok('HR thấy mọi hồ sơ', all.length === 26, all.length);
 const g = await rows(gd);
+ok('HR thấy mọi hồ sơ, kể cả hồ sơ chưa gửi', all.length > g.length && all.some(r => r.data.status === 'review'), all.length);
 ok('GĐ không thấy hồ sơ HR chưa gửi', g.length > 0 && g.every(r => !['mask', 'review', 'cancelled'].includes(r.data.status)), g.length);
 const t = await rows(tp);
 ok('TP Kinh doanh chỉ thấy phòng mình', t.length > 0 && t.every(r => r.data.fields.dept === 'Kinh doanh'), t.length);
@@ -28,7 +28,7 @@ ok('Admin thấy nhật ký', (await rows(ad, 'audit')).length > 0);
 ok('HR không thấy nhật ký', (await rows(hr, 'audit')).length === 0);
 
 let r;
-const st = all.find(x => x.data.status === 'stored');
+const st = all.find(x => x.data.status === 'stored' && x.data.files?.luu);
 if (!READ_ONLY) {
 // TP sửa form khi xác nhận: máy chủ giữ nguyên form.
 const k = t.find(r => r.data.status === 'tp');
@@ -47,8 +47,8 @@ if (wait) {
   r = await gd.from('records').update({data: skip}).eq('id', wait.id).select();
   ok('GĐ không bỏ qua bước TP', !!r.error || r.data.length === 0, r.error?.message);
 }
-// HR không tự lưu kho.
-const rv = all.find(x => x.data.status === 'review');
+// HR không tự lưu kho (trừ bản sao CCCD có ảnh trong kho ban-cccd).
+const rv = all.find(x => x.data.status === 'review' && x.data.fields.type !== 'idcard');
 r = await hr.from('records').update({data: Object.assign({}, rv.data, {status: 'stored'})}).eq('id', rv.id).select();
 ok('HR không tự lưu kho', !!r.error || r.data.length === 0, r.error?.message);
 // Hồ sơ đã lưu kho không sửa được.
@@ -57,19 +57,39 @@ ok('Không sửa hồ sơ đã lưu kho', !!r.error || r.data.length === 0);
 // TP không tạo hồ sơ.
 r = await tp.from('records').insert({id: 'HS-9999', data: {status: 'review', fields: {dept: 'Kinh doanh'}}});
 ok('TP không tạo hồ sơ', !!r.error);
+
+// 102B: bản sao CCCD chỉ được HR lưu kho thẳng khi đã có ảnh trong kho ban-cccd.
+const card = {id: 'HS-9990', status: 'review', fields: {type: 'idcard', code: 'NV-0012', name: 'Nguyễn Văn A', dept: 'CNTT', start: '2020-01-01'}, files: {cccd: 'HS-9990/cccd.jpg'}};
+await hr.from('records').insert({id: card.id, data: card});
+r = await hr.from('records').update({data: Object.assign({}, card, {status: 'stored'})}).eq('id', card.id).select();
+ok('HR không lưu kho bản sao CCCD chưa có ảnh', !!r.error || r.data.length === 0, r.error?.message);
+ok('HR tải ảnh bản sao CCCD', !(await hr.storage.from('ban-cccd').upload('HS-9990/cccd.jpg', new Blob(['x']), {contentType: 'image/jpeg'})).error);
+r = await hr.from('records').update({data: Object.assign({}, card, {status: 'stored'})}).eq('id', card.id).select();
+ok('HR lưu kho thẳng bản sao CCCD', !r.error && r.data.length === 1, r.error?.message);
 }
 
 // Kho file.
 const luu = await gd.storage.from('ban-luu').createSignedUrl(st.id + '/luu.jpg', 300);
-ok('GĐ lấy link bản che CCCD', !luu.error, luu.error?.message);
-const tpStored = t.find(x => x.data.status === 'stored');
-ok('TP lấy link bản che CCCD phòng mình', !(await tp.storage.from('ban-luu').createSignedUrl(tpStored.id + '/luu.jpg', 300)).error);
-const other = all.find(x => x.data.status === 'stored' && x.data.fields.dept === 'Kế toán');
-ok('TP không lấy bản che phòng khác', !!(await tp.storage.from('ban-luu').createSignedUrl(other.id + '/luu.jpg', 300)).error);
+ok('GĐ lấy link bản lưu', !luu.error, luu.error?.message);
+const tpStored = t.find(x => x.data.status === 'stored' && x.data.files?.luu);
+ok('TP lấy link bản lưu phòng mình', !(await tp.storage.from('ban-luu').createSignedUrl(tpStored.id + '/luu.jpg', 300)).error);
+const other = all.find(x => x.data.status === 'stored' && x.data.files?.luu && x.data.fields.dept === 'Kế toán');
+ok('TP không lấy bản lưu phòng khác', !!(await tp.storage.from('ban-luu').createSignedUrl(other.id + '/luu.jpg', 300)).error);
 ok('TP không đọc được file gốc', !!(await tp.storage.from('ban-goc').createSignedUrl(tpStored.id + '/goc.pdf', 300)).error);
 ok('HR không đọc được file gốc', !!(await hr.storage.from('ban-goc').createSignedUrl(st.id + '/goc.pdf', 300)).error);
 ok('GĐ không đọc được file gốc', !!(await gd.storage.from('ban-goc').createSignedUrl(st.id + '/goc.pdf', 300)).error);
 ok('TP không tải file lên', !!(await tp.storage.from('ban-luu').upload('HS-0001/x.jpg', new Blob(['x']), {contentType: 'image/jpeg'})).error);
+
+// 101B: ảnh bản sao CCCD chỉ HR và Giám đốc xem.
+const idc = all.find(x => x.data.status === 'stored' && x.data.fields.type === 'idcard' && x.data.fields.dept === 'CNTT');
+ok('Có bản sao CCCD trong kho', !!idc);
+if (idc) {
+  ok('HR xem ảnh bản sao CCCD', !(await hr.storage.from('ban-cccd').createSignedUrl(idc.data.files.cccd, 300)).error);
+  ok('GĐ xem ảnh bản sao CCCD', !(await gd.storage.from('ban-cccd').createSignedUrl(idc.data.files.cccd, 300)).error);
+  ok('TP cùng phòng thấy thông tin bản sao CCCD', tc.some(x => x.id === idc.id));
+  ok('TP cùng phòng không xem được ảnh CCCD', !!(await tpc.storage.from('ban-cccd').createSignedUrl(idc.data.files.cccd, 300)).error);
+  ok('Admin không xem được ảnh CCCD', !!(await ad.storage.from('ban-cccd').createSignedUrl(idc.data.files.cccd, 300)).error);
+}
 
 // Tài khoản: Admin không tự cấp quyền.
 if (!READ_ONLY) {

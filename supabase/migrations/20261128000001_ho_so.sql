@@ -60,11 +60,12 @@ language sql stable security definer set search_path = public as $$
   select (public.my_account()).dept
 $$;
 
--- 90A: phòng hiện tại của nhân viên = phòng ở hồ sơ đã lưu kho có ngày hiệu lực gần nhất.
+-- 90A: phòng hiện tại của nhân viên = phòng ở hồ sơ đã lưu kho có ngày hiệu lực gần nhất (không tính bản sao CCCD).
 create function public.current_dept(p_code text) returns text
 language sql stable security definer set search_path = public as $$
   select data->'fields'->>'dept' from public.records
-  where code = p_code and status = 'stored' and data->'fields'->>'start' <= to_char(now(), 'YYYY-MM-DD')
+  where code = p_code and status = 'stored' and data->'fields'->>'type' <> 'idcard'
+    and data->'fields'->>'start' <= to_char(now(), 'YYYY-MM-DD')
   order by data->'fields'->>'start' desc limit 1
 $$;
 
@@ -117,9 +118,11 @@ create policy records_read on public.records for select to authenticated using (
 );
 create policy records_add on public.records for insert to authenticated
   with check (public.my_role() = 'hr' and status in ('mask', 'review'));
+-- 102B: HR được tự lưu kho riêng bản sao CCCD (trigger records_guard kiểm tra thêm).
 create policy records_hr on public.records for update to authenticated
   using (public.my_role() = 'hr' and status not in ('stored', 'cancelled'))
-  with check (public.my_role() = 'hr' and status in ('mask', 'review', 'returned', 'tp', 'gd', 'cancelled'));
+  with check (public.my_role() = 'hr' and (status in ('mask', 'review', 'returned', 'tp', 'gd', 'cancelled')
+    or (status = 'stored' and data->'fields'->>'type' = 'idcard')));
 create policy records_tp on public.records for update to authenticated
   using (public.my_role() = 'tp' and status = 'tp' and dept = public.my_dept())
   with check (public.my_role() = 'tp' and status in ('tp', 'gd', 'returned') and dept = public.my_dept());
@@ -143,6 +146,13 @@ begin
       (r = 'gd' and old.data->>'status' = 'gd' and new.data->>'status' in ('stored', 'returned')) or
       (r = 'gd' and old.data->>'status' = 'tp' and new.data->>'status' = 'gd')
     ) then
+      raise exception 'Bước duyệt không hợp lệ';
+    end if;
+  end if;
+  if r = 'hr' and new.data->>'status' = 'stored' and old.data->>'status' is distinct from 'stored' then
+    -- Chỉ bản sao CCCD đang chờ rà soát, có ảnh thật trong kho ban-cccd, mới được HR lưu kho thẳng.
+    if not (old.data->>'status' = 'review' and new.data->'fields'->>'type' = 'idcard'
+            and exists (select 1 from storage.objects o where o.bucket_id = 'ban-cccd' and o.name = new.data->'files'->>'cccd')) then
       raise exception 'Bước duyệt không hợp lệ';
     end if;
   end if;
@@ -189,19 +199,25 @@ create trigger skills_stamp before insert on public.skills
   for each row execute function public.skills_stamp();
 
 -- ---------- Kho file ----------
--- ban-luu: bản che ảnh CCCD, bản duy nhất HR, Trưởng phòng, Giám đốc xem (98A).
--- ban-goc: file gốc chưa che. App chỉ được ghi, không ai đọc được qua app (78B).
+-- ban-luu: bản lưu để xem trong app, không che nội dung (103B). HR, Trưởng phòng, Giám đốc xem.
+-- ban-cccd: ảnh bản sao CCCD. Chỉ HR và Giám đốc xem (101B).
+-- ban-goc: file gốc. App chỉ được ghi, không ai đọc được qua app (78B, 99A).
 
 insert into storage.buckets (id, name, public, file_size_limit) values
   ('ban-luu', 'ban-luu', false, 15728640),
+  ('ban-cccd', 'ban-cccd', false, 15728640),
   ('ban-goc', 'ban-goc', false, 15728640);
 
 create policy luu_read on storage.objects for select to authenticated using (
   bucket_id = 'ban-luu' and public.my_role() in ('hr', 'gd', 'tp')
   and exists (select 1 from public.records r where r.id = split_part(name, '/', 1))
 );
+create policy cccd_read on storage.objects for select to authenticated using (
+  bucket_id = 'ban-cccd' and public.my_role() in ('hr', 'gd')
+  and exists (select 1 from public.records r where r.id = split_part(name, '/', 1))
+);
 create policy files_add on storage.objects for insert to authenticated with check (
-  bucket_id in ('ban-luu', 'ban-goc') and public.my_role() = 'hr'
+  bucket_id in ('ban-luu', 'ban-cccd', 'ban-goc') and public.my_role() = 'hr'
 );
 
 grant select on public.records_v to authenticated;
