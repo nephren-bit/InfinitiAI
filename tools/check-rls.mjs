@@ -3,6 +3,7 @@
 import {as} from './supa.mjs';
 
 const READ_ONLY = process.argv.includes('--read-only');
+const SECRET = ['salary', 'bank', 'account', 'holder', 'taxid', 'clinic', 'deps'];
 
 let pass = 0, fail = 0;
 const ok = (name, c, extra = '') => { c ? pass++ : fail++; console.log(c ? 'ok  ' : 'FAIL', name, extra); };
@@ -57,6 +58,9 @@ ok('Không sửa hồ sơ đã lưu kho', !!r.error || r.data.length === 0);
 // TP không tạo hồ sơ.
 r = await tp.from('records').insert({id: 'HS-9999', data: {status: 'review', fields: {dept: 'Kinh doanh'}}});
 ok('TP không tạo hồ sơ', !!r.error);
+// Ô mật của hồ sơ đã lưu kho không sửa được.
+r = await hr.from('records_secret').update({data: {fields: {salary: '1.000'}}}).eq('id', st.id).select();
+ok('HR không sửa ô mật của hồ sơ đã lưu kho', !!r.error || r.data.length === 0, r.error?.message);
 
 // 102B: bản sao CCCD chỉ được HR lưu kho thẳng khi đã có ảnh trong kho ban-cccd.
 const card = {id: 'HS-9990', status: 'review', fields: {type: 'idcard', code: 'NV-0012', name: 'Nguyễn Văn A', dept: 'CNTT', start: '2020-01-01'}, files: {cccd: 'HS-9990/cccd.jpg'}};
@@ -89,6 +93,21 @@ if (idc) {
   ok('TP cùng phòng thấy thông tin bản sao CCCD', tc.some(x => x.id === idc.id));
   ok('TP cùng phòng không xem được ảnh CCCD', !!(await tpc.storage.from('ban-cccd').createSignedUrl(idc.data.files.cccd, 300)).error);
   ok('Admin không xem được ảnh CCCD', !!(await ad.storage.from('ban-cccd').createSignedUrl(idc.data.files.cccd, 300)).error);
+}
+
+// 108B, 109A: lương, tài khoản, bảo hiểm chỉ HR và Giám đốc đọc.
+ok('Bảng hồ sơ chung không chứa ô mật', all.every(x => SECRET.every(k => !(k in x.data.fields))));
+ok('TP không đọc được ô mật', (await rows(tp, 'records_secret')).length === 0 && (await rows(tpc, 'records_secret')).length === 0);
+ok('Admin không đọc được ô mật', (await rows(ad, 'records_secret')).length === 0);
+const hs = await rows(hr, 'records_secret');
+ok('HR đọc được lương, tài khoản', hs.some(x => x.data.fields?.salary) && hs.some(x => x.data.fields?.account));
+ok('GĐ đọc được lương, tài khoản', (await rows(gd, 'records_secret')).some(x => x.data.fields?.salary));
+const inf = all.find(x => x.data.status === 'stored' && x.data.fields.type === 'info' && x.data.fields.dept === 'CNTT');
+ok('Có phiếu thông tin trong kho', !!inf);
+if (inf) {
+  ok('TP cùng phòng thấy liên hệ khẩn cấp', tc.some(x => x.id === inf.id && x.data.fields.sos_phone));
+  ok('GĐ xem ảnh phiếu thông tin', !(await gd.storage.from('ban-phieu').createSignedUrl(inf.data.files.phieu, 300)).error);
+  ok('TP không xem được ảnh phiếu thông tin', !!(await tpc.storage.from('ban-phieu').createSignedUrl(inf.data.files.phieu, 300)).error);
 }
 
 // Tài khoản: Admin không tự cấp quyền.

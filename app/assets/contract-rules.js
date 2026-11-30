@@ -1,6 +1,8 @@
 /* Luật nghiệp vụ và dữ liệu giả của phần Hồ sơ nhân viên (lưu trữ, không có bước ký).
-   Không lưu trường lương hay số CCCD. Không che nội dung nào trên file (103B).
-   Ảnh CCCD là loại hồ sơ riêng "Bản sao CCCD": chỉ HR và Giám đốc xem ảnh (101B), HR xác nhận là lưu kho luôn (102B). */
+   Không lưu số CCCD. Không che nội dung nào trên file (103B).
+   Ảnh CCCD là loại hồ sơ riêng "Bản sao CCCD": chỉ HR và Giám đốc xem ảnh (101B), HR xác nhận là lưu kho luôn (102B).
+   "Phiếu thông tin nhân viên" cũng vậy (105A–113A). Lương, tài khoản, bảo hiểm là ô mật (SECRET): máy chủ để ở bảng
+   records_secret, Trưởng phòng không nhận được (108B, 109A). */
 (function (window) {
   'use strict';
 
@@ -13,20 +15,28 @@
     health: 'Giấy khám sức khỏe',
     cv: 'Sơ yếu lý lịch, CV',
     degree: 'Bằng cấp, chứng chỉ',
-    idcard: 'Bản sao CCCD'
+    idcard: 'Bản sao CCCD',
+    info: 'Phiếu thông tin nhân viên'
   };
 
   // Ký hiệu cuối số văn bản mẫu.
   var SUFFIX = { trial: 'HĐTV', labor: 'HĐLĐ', annex: 'PLHĐ', nda: 'BMTT', decision: 'QĐ', health: 'GKSK', cv: 'SYLL', degree: 'BC', idcard: 'CCCD' };
 
   // Loại không có thời hạn: trong kho hiện "Lưu trữ" (54A).
-  var UNDATED = ['cv', 'degree'];
+  var UNDATED = ['cv', 'degree', 'info'];
   // Loại có dòng lương trên file gốc.
   var PAID = ['trial', 'labor', 'annex', 'decision'];
   // Loại không qua Trưởng phòng, Giám đốc: HR xác nhận là lưu kho (102B).
-  var DIRECT = ['idcard'];
-  // Mỗi nhân viên cần đủ các nhóm này (66A, 104A).
-  var REQUIRED = [['contract', 'Hợp đồng thử việc hoặc lao động'], ['cv', 'Sơ yếu lý lịch, CV'], ['health', 'Giấy khám sức khỏe'], ['idcard', 'Bản sao CCCD']];
+  var DIRECT = ['idcard', 'info'];
+  // Mỗi nhân viên cần đủ các nhóm này (66A, 104A, 111A).
+  var REQUIRED = [['contract', 'Hợp đồng thử việc hoặc lao động'], ['cv', 'Sơ yếu lý lịch, CV'], ['health', 'Giấy khám sức khỏe'],
+    ['idcard', 'Bản sao CCCD'], ['info', 'Phiếu thông tin nhân viên']];
+  // Bản xem trong app theo loại: [khóa trong files, kho file, tên bản, chỉ HR và Giám đốc xem].
+  var COPY = {
+    idcard: ['cccd', 'ban-cccd', 'bản sao CCCD', true],
+    info: ['phieu', 'ban-phieu', 'phiếu thông tin', true]
+  };
+  var COPY_DEFAULT = ['luu', 'ban-luu', 'bản lưu', false];
 
   // [nhãn, màu, bước trên thanh tiến độ]
   var STATUS = {
@@ -41,13 +51,21 @@
 
   var STEPS = ['Rà soát', 'Trưởng phòng', 'Giám đốc', 'Lưu kho'];
 
-  // 9 trường chung (54A, 61A) và 3 trường riêng của sơ yếu lý lịch (65).
+  // 9 trường chung (54A, 61A), 3 trường riêng của sơ yếu lý lịch (65), mức lương (108B), các trường của phiếu thông tin (106ABCD, 107A).
   var FIELDS = [
     ['type', 'Loại hồ sơ'], ['no', 'Số văn bản'], ['code', 'Mã nhân viên'], ['name', 'Họ tên'],
     ['dept', 'Phòng ban'], ['title', 'Chức danh'], ['start', 'Ngày hiệu lực'], ['end', 'Ngày hết hạn'],
-    ['parent', 'Hồ sơ gốc'], ['dob', 'Ngày sinh'], ['phone', 'Số điện thoại'], ['email', 'Email']
+    ['parent', 'Hồ sơ gốc'], ['dob', 'Ngày sinh'], ['phone', 'Số điện thoại'], ['email', 'Email'],
+    ['salary', 'Mức lương (đồng/tháng)'],
+    ['bank', 'Ngân hàng'], ['account', 'Số tài khoản'], ['holder', 'Chủ tài khoản'],
+    ['taxid', 'Đã dùng CCCD làm mã số thuế, mã BHXH'], ['clinic', 'Nơi khám chữa bệnh ban đầu'], ['deps', 'Số người phụ thuộc'],
+    ['sos_name', 'Người liên hệ khẩn cấp'], ['sos_rel', 'Quan hệ'], ['sos_phone', 'SĐT người liên hệ khẩn cấp'],
+    ['home', 'Địa chỉ thường trú'], ['addr', 'Chỗ ở hiện tại']
   ];
   var CV_ONLY = ['dob', 'phone', 'email'];
+  var INFO_ONLY = ['bank', 'account', 'holder', 'taxid', 'clinic', 'deps', 'sos_name', 'sos_rel', 'sos_phone', 'home', 'addr'];
+  // Ô mật: chỉ HR và Giám đốc (108B, 109A). Máy chủ cất ở bảng records_secret.
+  var SECRET = ['salary', 'bank', 'account', 'holder', 'taxid', 'clinic', 'deps'];
 
   var HR_TASKS = { mask: 'Kiểm tra vùng che', review: 'Rà soát hồ sơ', returned: 'Sửa hồ sơ bị trả lại' };
 
@@ -71,8 +89,10 @@
   // Trường nào có trên form của loại này.
   function uses(type, key) {
     if (CV_ONLY.indexOf(key) >= 0) return type === 'cv';
-    // Bản sao CCCD không có số văn bản và chức danh.
-    if (type === 'idcard' && (key === 'no' || key === 'title')) return false;
+    if (INFO_ONLY.indexOf(key) >= 0) return type === 'info';
+    if (key === 'salary') return PAID.indexOf(type) >= 0;
+    // Bản sao CCCD và phiếu thông tin không có số văn bản và chức danh.
+    if (direct(type) && (key === 'no' || key === 'title')) return false;
     if (key === 'parent') return type === 'annex';
     if (key === 'end') return !undated(type);
     return true;
@@ -87,15 +107,23 @@
 
   function direct(type) { return DIRECT.indexOf(type) >= 0; }
 
-  // Tên ô theo loại: bản sao CCCD ghi ngày cấp và ngày hết giá trị của thẻ.
+  function copyOf(type) {
+    var c = COPY[type] || COPY_DEFAULT;
+    return { key: c[0], bucket: c[1], name: c[2], restricted: c[3] };
+  }
+
+  // Tên ô theo loại: bản sao CCCD ghi ngày cấp và ngày hết giá trị của thẻ; phiếu ghi ngày khai.
   function label(type, key) {
     if (type === 'idcard' && key === 'start') return 'Ngày cấp';
     if (type === 'idcard' && key === 'end') return 'Có giá trị đến';
+    if (type === 'info' && key === 'start') return 'Ngày khai';
     return FIELDS.filter(function (d) { return d[0] === key; })[0][1];
   }
 
-  // 100B: không còn trường nào bị ẩn theo vai trò.
-  function hidden() { return false; }
+  function secret(key) { return SECRET.indexOf(key) >= 0; }
+
+  // Ô mật ẩn với Trưởng phòng (108B, 109A). Máy chủ cũng không gửi các ô này cho Trưởng phòng.
+  function hidden(s, key) { return !!s && s.role === 'tp' && secret(key); }
 
   function text(s, key, value) {
     if (hidden(s, key)) return '';
@@ -154,6 +182,10 @@
     if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) return 'Email không đúng dạng.';
     if (f.phone && !/^[0-9 +.]{8,15}$/.test(f.phone)) return 'Số điện thoại không đúng dạng.';
     if (f.dob && f.dob >= day()) return 'Ngày sinh phải trước hôm nay.';
+    if (f.salary && !/^\d{1,3}(\.\d{3})+$/.test(f.salary)) return 'Mức lương ghi dạng 15.000.000.';
+    if (f.account && !/^\d{6,20}$/.test(f.account)) return 'Số tài khoản chỉ gồm 6 đến 20 chữ số.';
+    if (f.sos_phone && !/^[0-9 +.]{8,15}$/.test(f.sos_phone)) return 'Số điện thoại người liên hệ không đúng dạng.';
+    if (f.deps && !/^\d{1,2}$/.test(f.deps)) return 'Số người phụ thuộc là số từ 0 đến 99.';
 
     var others = s.contracts.filter(function (o) { return o.id !== k.id && o.status !== 'cancelled'; });
     if (f.no && others.some(function (o) { return plain(o.fields.no) === plain(f.no); })) return 'Số văn bản đã tồn tại.';
@@ -230,7 +262,7 @@
         id: 'HS-' + String(n).padStart(4, '0'), candidate: '', status: status, at: ago(5), file: 'ho-so-' + n + '.pdf', version: 1,
         fields: fields, doc: Object.assign({}, fields), flags: {}, checked: {}, masks: [], comments: [],
         storedAt: status === 'stored' ? new Date(day(start) + 'T09:00:00').toISOString() : '',
-        log: [{ at: ago(30), who: 'Hành chính-HR', text: type === 'idcard' ? 'Tải bản sao CCCD v1, HR xác nhận và lưu kho' : 'Tải hồ sơ v1' }]
+        log: [{ at: ago(30), who: 'Hành chính-HR', text: direct(type) ? 'Tải ' + TYPES[type].toLowerCase() + ' v1, HR xác nhận và lưu kho' : 'Tải hồ sơ v1' }]
       }, extra || {}));
       return list[list.length - 1];
     }
@@ -284,6 +316,9 @@
     // Bản sao CCCD (101B, 102B): ngày cấp và ngày hết giá trị của thẻ.
     add('stored', 'idcard', A[0], A[1], A[2], '', -1900, 5400, { storedAt: new Date(day(-700) + 'T09:00:00').toISOString() });
     add('stored', 'idcard', 'NV-0039', 'Ngô Hải Nam', 'Kinh doanh', '', -800, 6100, { storedAt: ago(70) });
+    // Phiếu thông tin nhân viên (105A–113A): các ô do tools/build-seed.mjs điền.
+    add('stored', 'info', A[0], A[1], A[2], '', -700, null);
+    add('stored', 'info', 'NV-0039', 'Ngô Hải Nam', 'Kinh doanh', '', -36, null, { storedAt: ago(70) });
     return list;
   }
 
@@ -302,6 +337,9 @@
     var today = day(), latest = work.filter(function (k) { return k.fields.start <= today; }).pop() || work[work.length - 1];
     var contracts = all.filter(function (k) { return k.fields.type === 'trial' || k.fields.type === 'labor'; });
     var cv = all.filter(function (k) { return k.fields.type === 'cv'; }).pop();
+    // 112A: lấy theo phiếu thông tin mới nhất; lương theo hồ sơ có lương mới nhất đã hiệu lực.
+    var info = all.filter(function (k) { return k.fields.type === 'info'; }).pop();
+    var paid = all.filter(function (k) { return k.fields.salary && k.fields.start <= day(); }).pop();
     var health = all.filter(function (k) { return k.fields.type === 'health'; }).pop();
     var working = contracts.some(function (k) { return k.fields.start <= today && (!k.fields.end || k.fields.end >= today); });
     var future = contracts.some(function (k) { return k.fields.start > today; });
@@ -315,6 +353,8 @@
       joined: contracts.length ? contracts[0].fields.start : '',
       state: working ? ['Đang làm việc', 'success'] : future ? ['Chưa vào làm', 'info'] : ['Không còn hợp đồng hiệu lực', 'secondary'],
       contact: cv ? { dob: cv.fields.dob, phone: cv.fields.phone, email: cv.fields.email, from: cv.id } : null,
+      info: info ? $extend({ from: info.id }, info.fields) : null,
+      salary: paid ? { value: paid.fields.salary, from: paid.id } : null,
       records: all, missing: missing,
       expired: health && health.fields.end && health.fields.end < today ? health : null,
       soon: all.filter(soon)
@@ -338,7 +378,8 @@
   }
 
   window.Contracts = {
-    TYPES: TYPES, STATUS: STATUS, STEPS: STEPS, FIELDS: FIELDS, PAID: PAID, REQUIRED: REQUIRED, need: need, direct: direct, label: label,
+    TYPES: TYPES, STATUS: STATUS, STEPS: STEPS, FIELDS: FIELDS, PAID: PAID, REQUIRED: REQUIRED, SECRET: SECRET,
+    need: need, direct: direct, label: label, copyOf: copyOf, secret: secret,
     day: day, date: date, plain: plain, text: text, find: find, ofCandidate: ofCandidate, canView: canView, uses: uses, hidden: hidden,
     undated: undated, clean: clean, owner: owner, hasHead: hasHead, route: route, parents: parents, validate: validate, validity: validity,
     soon: soon, thisMonth: thisMonth, create: create, seed: seed, tasks: tasks, person: person, canViewPerson: canViewPerson, profileUrl: profileUrl

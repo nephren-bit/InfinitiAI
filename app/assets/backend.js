@@ -1,6 +1,8 @@
 /* Kết nối Supabase: đăng nhập, nạp dữ liệu theo quyền, ghi thay đổi, cấp link xem file.
    Các màn vẫn làm việc với một object trạng thái như prototype; lớp này thay localStorage bằng máy chủ.
-   Quyền thật do RLS trên Supabase quyết định: màn nào cũng chỉ nhận được dữ liệu người dùng được xem. */
+   Quyền thật do RLS trên Supabase quyết định: màn nào cũng chỉ nhận được dữ liệu người dùng được xem.
+   Ô mật (lương, tài khoản, bảo hiểm) nằm ở bảng records_secret chỉ HR, Giám đốc đọc được; lớp này ghép vào khi nạp
+   và tách ra khi ghi, để các màn vẫn thấy một hồ sơ đầy đủ (108B, 109A). */
 (function (window) {
   'use strict';
 
@@ -13,6 +15,21 @@
   function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   function check(r) { if (r.error) throw r.error; return r.data; }
 
+  // Tách hồ sơ thành phần chung (bảng records) và phần mật (bảng records_secret).
+  function split(k) {
+    var pub = clone(k), sec = { fields: {}, doc: {} }, any = false;
+    ['fields', 'doc'].forEach(function (part) {
+      if (!pub[part]) return;
+      Contracts.SECRET.forEach(function (key) {
+        if (key in pub[part]) {
+          if (pub[part][key]) { sec[part][key] = pub[part][key]; any = true; }
+          delete pub[part][key];
+        }
+      });
+    });
+    return { pub: pub, sec: any ? sec : null };
+  }
+
   function message(e) {
     var m = (e && (e.message || e.error_description)) || String(e);
     if (/row-level security|violates|permission|Bước duyệt|Không có quyền|JWT/i.test(m)) return 'Máy chủ từ chối thao tác: ' + m;
@@ -22,14 +39,21 @@
 
   // Đọc toàn bộ dữ liệu người dùng được xem.
   function load() {
-    var admin = me.role === 'admin';
+    var admin = me.role === 'admin', secret = me.role === 'hr' || me.role === 'gd';
     return Promise.all([
       admin ? Promise.resolve([]) : db.from('records_v').select('id, data').order('id').then(check),
       db.from('accounts').select('*').order('id').then(check),
       admin ? db.from('audit').select('at, who, email, text').order('id', { ascending: false }).limit(300).then(check) : Promise.resolve([]),
-      admin ? Promise.resolve([]) : db.from('skills').select('*').order('name').then(check)
+      admin ? Promise.resolve([]) : db.from('skills').select('*').order('name').then(check),
+      secret ? db.from('records_secret').select('id, data').then(check) : Promise.resolve([])
     ]).then(function (r) {
-      var contracts = r[0].map(function (x) { return x.data; });
+      var sec = {};
+      r[4].forEach(function (x) { sec[x.id] = x.data || {}; });
+      var contracts = r[0].map(function (x) {
+        var k = x.data, m = sec[x.id];
+        if (m) { $.extend(k.fields, m.fields || {}); if (k.doc) $.extend(k.doc, m.doc || {}); }
+        return k;
+      });
       var max = contracts.reduce(function (n, k) { return Math.max(n, Number(k.id.replace(/\D/g, '')) || 0); }, 0);
       cache = {
         role: me.role, dept: me.role === 'tp' ? me.dept : '', me: me,
@@ -52,9 +76,18 @@
     var jobs = [];
     var oldK = {}; old.contracts.forEach(function (k) { oldK[k.id] = k; });
     now.contracts.forEach(function (k) {
-      var o = oldK[k.id];
-      if (!o) jobs.push(function () { return db.from('records').insert({ id: k.id, data: k }).then(check); });
-      else if (!same(o, k)) jobs.push(function () { return db.from('records').update({ data: k }).eq('id', k.id).select('id').then(check).then(function (d) { if (!d.length) throw new Error('Không có quyền sửa hồ sơ ' + k.id); }); });
+      var o = oldK[k.id], a = split(k), b = o ? split(o) : { pub: null, sec: null };
+      // Phần mật chỉ HR ghi, và phải ghi trước khi hồ sơ chuyển sang lưu kho (máy chủ khóa hồ sơ đã lưu kho).
+      var secJob = me.role === 'hr' && !same(a.sec, b.sec) ? function () {
+        return db.from('records_secret').upsert({ id: k.id, data: a.sec || { fields: {}, doc: {} } }).then(check);
+      } : null;
+      if (!o) {
+        jobs.push(function () { return db.from('records').insert({ id: k.id, data: a.pub }).then(check); });
+        if (secJob) jobs.push(secJob);
+      } else {
+        if (secJob) jobs.push(secJob);
+        if (!same(a.pub, b.pub)) jobs.push(function () { return db.from('records').update({ data: a.pub }).eq('id', k.id).select('id').then(check).then(function (d) { if (!d.length) throw new Error('Không có quyền sửa hồ sơ ' + k.id); }); });
+      }
     });
     var oldU = {}; old.accounts.forEach(function (u) { oldU[u.id] = u; });
     now.accounts.forEach(function (u) {
@@ -94,10 +127,10 @@
   }
 
   // Link xem file có hạn 5 phút; mỗi lần cấp link được ghi nhật ký (88A). Bản gốc không bao giờ cấp link.
-  // Bản sao CCCD nằm ở kho ban-cccd: máy chủ chỉ cấp link cho HR và Giám đốc (101B).
+  // Bản sao CCCD (kho ban-cccd) và phiếu thông tin (kho ban-phieu): máy chủ chỉ cấp link cho HR và Giám đốc (101B, 109A).
   var links = {};
   function fileUrl(k, copy) {
-    var bucket = copy === 'cccd' ? 'ban-cccd' : 'ban-luu';
+    var c = Contracts.copyOf(k.fields.type), bucket = c.bucket;
     var p = k.files && k.files[copy];
     if (!p) return Promise.reject(new Error('Hồ sơ chưa có file.'));
     var key = bucket + '/' + p, hit = links[key];
@@ -105,7 +138,7 @@
     return db.storage.from(bucket).createSignedUrl(p, LINK_SECONDS).then(function (r) {
       if (r.error) throw r.error;
       links[key] = { url: r.data.signedUrl, until: Date.now() + (LINK_SECONDS - 30) * 1000 };
-      audit((copy === 'cccd' ? 'Xem bản sao CCCD ' : 'Xem bản lưu ') + k.id);
+      audit('Xem ' + c.name + ' ' + k.id);
       return r.data.signedUrl;
     });
   }

@@ -7,7 +7,7 @@ import path from 'node:path';
 import {as, ROOT} from './supa.mjs';
 
 const DIR = path.join(ROOT, 'tools', 'out', 'seed-files');
-const BUCKET = {goc: 'ban-goc', luu: 'ban-luu', cccd: 'ban-cccd'};
+const BUCKET = {goc: 'ban-goc', luu: 'ban-luu', cccd: 'ban-cccd', phieu: 'ban-phieu'};
 const local = JSON.parse(fs.readFileSync(path.join(DIR, 'index.json'), 'utf8'));
 const hr = await as('hr@example.com');
 const {data: rows, error: e} = await hr.from('records_v').select('id, data');

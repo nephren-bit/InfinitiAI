@@ -13,7 +13,8 @@
    "parent": "",
    "dob": "1992-08-13",
    "phone": "",
-   "email": ""
+   "email": "",
+   "salary": "9.500.000"
   },
   "cccd": "001094245489",
   "salary": "9.500.000",
@@ -33,7 +34,8 @@
    "parent": "",
    "dob": "1992-08-13",
    "phone": "",
-   "email": ""
+   "email": "",
+   "salary": "9.500.000"
   },
   "cccd": "001094245489",
   "salary": "9.500.000",
@@ -127,10 +129,41 @@
   "skills": []
  },
  {
+  "file": "NV-0031-info.pdf",
+  "fields": {
+   "type": "info",
+   "no": "",
+   "code": "NV-0031",
+   "name": "Trần Minh Khôi",
+   "dept": "CNTT",
+   "title": "",
+   "start": "2026-11-28",
+   "end": "",
+   "parent": "",
+   "dob": "1992-08-13",
+   "phone": "",
+   "email": "",
+   "bank": "BIDV",
+   "account": "102324659931",
+   "holder": "TRAN MINH KHOI",
+   "taxid": "Có",
+   "clinic": "Bệnh viện E",
+   "deps": "1",
+   "sos_name": "Trần Văn Bình",
+   "sos_rel": "Bố",
+   "sos_phone": "0951 471 129",
+   "home": "Xóm 5, xã Yên Hòa, huyện Yên Mô, Bắc Ninh",
+   "addr": "Số 94 đường Trần Duy Hưng, Hà Nội"
+  },
+  "cccd": "",
+  "salary": "",
+  "skills": []
+ },
+ {
   "file": "NV-0032-trial.pdf",
   "fields": {
    "type": "trial",
-   "no": "107/2026/HĐTV",
+   "no": "108/2026/HĐTV",
    "code": "NV-0032",
    "name": "Lê Thu Trang",
    "dept": "Kinh doanh",
@@ -140,7 +173,8 @@
    "parent": "",
    "dob": "1999-09-16",
    "phone": "",
-   "email": ""
+   "email": "",
+   "salary": "11.000.000"
   },
   "cccd": "001094253408",
   "salary": "11.000.000",
@@ -150,7 +184,7 @@
   "file": "NV-0032-labor.pdf",
   "fields": {
    "type": "labor",
-   "no": "108/2026/HĐLĐ",
+   "no": "109/2026/HĐLĐ",
    "code": "NV-0032",
    "name": "Lê Thu Trang",
    "dept": "Kinh doanh",
@@ -160,7 +194,8 @@
    "parent": "",
    "dob": "1999-09-16",
    "phone": "",
-   "email": ""
+   "email": "",
+   "salary": "11.000.000"
   },
   "cccd": "001094253408",
   "salary": "11.000.000",
@@ -170,7 +205,7 @@
   "file": "NV-0032-cv.pdf",
   "fields": {
    "type": "cv",
-   "no": "109/2026/SYLL",
+   "no": "110/2026/SYLL",
    "code": "NV-0032",
    "name": "Lê Thu Trang",
    "dept": "Kinh doanh",
@@ -195,7 +230,7 @@
   "file": "NV-0032-health.pdf",
   "fields": {
    "type": "health",
-   "no": "110/2026/GKSK",
+   "no": "111/2026/GKSK",
    "code": "NV-0032",
    "name": "Lê Thu Trang",
    "dept": "Kinh doanh",
@@ -215,7 +250,7 @@
   "file": "NV-0032-degree.pdf",
   "fields": {
    "type": "degree",
-   "no": "111/2026/BC",
+   "no": "112/2026/BC",
    "code": "NV-0032",
    "name": "Lê Thu Trang",
    "dept": "Kinh doanh",
@@ -254,10 +289,41 @@
   "skills": []
  },
  {
+  "file": "NV-0032-info.pdf",
+  "fields": {
+   "type": "info",
+   "no": "",
+   "code": "NV-0032",
+   "name": "Lê Thu Trang",
+   "dept": "Kinh doanh",
+   "title": "",
+   "start": "2026-11-28",
+   "end": "",
+   "parent": "",
+   "dob": "1999-09-16",
+   "phone": "",
+   "email": "",
+   "bank": "Techcombank",
+   "account": "102335132832",
+   "holder": "LE THU TRANG",
+   "taxid": "Có",
+   "clinic": "Bệnh viện Thanh Nhàn",
+   "deps": "2",
+   "sos_name": "Lê Thị Hoa",
+   "sos_rel": "Vợ",
+   "sos_phone": "0952 512 188",
+   "home": "Xóm 6, xã Yên Hòa, huyện Yên Mô, Đà Nẵng",
+   "addr": "Số 97 đường Nguyễn Trãi, Hà Nội"
+  },
+  "cccd": "",
+  "salary": "",
+  "skills": []
+ },
+ {
   "file": "NV-0033-trial.pdf",
   "fields": {
    "type": "trial",
-   "no": "113/2026/HĐTV",
+   "no": "115/2026/HĐTV",
    "code": "NV-0033",
    "name": "Phạm Đức Anh",
    "dept": "Kế toán",
@@ -267,7 +333,8 @@
    "parent": "",
    "dob": "1991-10-19",
    "phone": "",
-   "email": ""
+   "email": "",
+   "salary": "12.500.000"
   },
   "cccd": "001094261327",
   "salary": "12.500.000",
@@ -277,7 +344,7 @@
   "file": "NV-0033-labor.pdf",
   "fields": {
    "type": "labor",
-   "no": "114/2026/HĐLĐ",
+   "no": "116/2026/HĐLĐ",
    "code": "NV-0033",
    "name": "Phạm Đức Anh",
    "dept": "Kế toán",
@@ -287,7 +354,8 @@
    "parent": "",
    "dob": "1991-10-19",
    "phone": "",
-   "email": ""
+   "email": "",
+   "salary": "12.500.000"
   },
   "cccd": "001094261327",
   "salary": "12.500.000",
@@ -297,7 +365,7 @@
   "file": "NV-0033-cv.pdf",
   "fields": {
    "type": "cv",
-   "no": "115/2026/SYLL",
+   "no": "117/2026/SYLL",
    "code": "NV-0033",
    "name": "Phạm Đức Anh",
    "dept": "Kế toán",
@@ -321,7 +389,7 @@
   "file": "NV-0033-health.pdf",
   "fields": {
    "type": "health",
-   "no": "116/2026/GKSK",
+   "no": "118/2026/GKSK",
    "code": "NV-0033",
    "name": "Phạm Đức Anh",
    "dept": "Kế toán",
@@ -341,7 +409,7 @@
   "file": "NV-0033-degree.pdf",
   "fields": {
    "type": "degree",
-   "no": "117/2026/BC",
+   "no": "119/2026/BC",
    "code": "NV-0033",
    "name": "Phạm Đức Anh",
    "dept": "Kế toán",
@@ -380,10 +448,41 @@
   "skills": []
  },
  {
+  "file": "NV-0033-info.pdf",
+  "fields": {
+   "type": "info",
+   "no": "",
+   "code": "NV-0033",
+   "name": "Phạm Đức Anh",
+   "dept": "Kế toán",
+   "title": "",
+   "start": "2026-11-28",
+   "end": "",
+   "parent": "",
+   "dob": "1991-10-19",
+   "phone": "",
+   "email": "",
+   "bank": "VietinBank",
+   "account": "102345605733",
+   "holder": "PHAM DUC ANH",
+   "taxid": "Có",
+   "clinic": "Bệnh viện Đa khoa Đức Giang",
+   "deps": "0",
+   "sos_name": "Phạm Văn Hùng",
+   "sos_rel": "Chồng",
+   "sos_phone": "0953 553 247",
+   "home": "Xóm 7, xã Yên Hòa, huyện Yên Mô, Hà Nội",
+   "addr": "Số 100 đường Cầu Giấy, Hà Nội"
+  },
+  "cccd": "",
+  "salary": "",
+  "skills": []
+ },
+ {
   "file": "NV-0034-trial.pdf",
   "fields": {
    "type": "trial",
-   "no": "119/2026/HĐTV",
+   "no": "122/2026/HĐTV",
    "code": "NV-0034",
    "name": "Võ Ngọc Hân",
    "dept": "Hành chính-HR",
@@ -393,7 +492,8 @@
    "parent": "",
    "dob": "1998-11-22",
    "phone": "",
-   "email": ""
+   "email": "",
+   "salary": "14.000.000"
   },
   "cccd": "001094269246",
   "salary": "14.000.000",
@@ -403,7 +503,7 @@
   "file": "NV-0034-labor.pdf",
   "fields": {
    "type": "labor",
-   "no": "120/2026/HĐLĐ",
+   "no": "123/2026/HĐLĐ",
    "code": "NV-0034",
    "name": "Võ Ngọc Hân",
    "dept": "Hành chính-HR",
@@ -413,7 +513,8 @@
    "parent": "",
    "dob": "1998-11-22",
    "phone": "",
-   "email": ""
+   "email": "",
+   "salary": "14.000.000"
   },
   "cccd": "001094269246",
   "salary": "14.000.000",
@@ -423,7 +524,7 @@
   "file": "NV-0034-cv.pdf",
   "fields": {
    "type": "cv",
-   "no": "121/2026/SYLL",
+   "no": "124/2026/SYLL",
    "code": "NV-0034",
    "name": "Võ Ngọc Hân",
    "dept": "Hành chính-HR",
@@ -448,7 +549,7 @@
   "file": "NV-0034-health.pdf",
   "fields": {
    "type": "health",
-   "no": "122/2026/GKSK",
+   "no": "125/2026/GKSK",
    "code": "NV-0034",
    "name": "Võ Ngọc Hân",
    "dept": "Hành chính-HR",
@@ -468,7 +569,7 @@
   "file": "NV-0034-degree.pdf",
   "fields": {
    "type": "degree",
-   "no": "123/2026/BC",
+   "no": "126/2026/BC",
    "code": "NV-0034",
    "name": "Võ Ngọc Hân",
    "dept": "Hành chính-HR",
@@ -507,10 +608,41 @@
   "skills": []
  },
  {
+  "file": "NV-0034-info.pdf",
+  "fields": {
+   "type": "info",
+   "no": "",
+   "code": "NV-0034",
+   "name": "Võ Ngọc Hân",
+   "dept": "Hành chính-HR",
+   "title": "",
+   "start": "2026-11-28",
+   "end": "",
+   "parent": "",
+   "dob": "1998-11-22",
+   "phone": "",
+   "email": "",
+   "bank": "MB Bank",
+   "account": "102356078634",
+   "holder": "VO NGOC HAN",
+   "taxid": "Có",
+   "clinic": "Bệnh viện Xanh Pôn",
+   "deps": "1",
+   "sos_name": "Đỗ Thị Mai",
+   "sos_rel": "Chị gái",
+   "sos_phone": "0954 594 306",
+   "home": "Xóm 8, xã Yên Hòa, huyện Yên Mô, Nam Định",
+   "addr": "Số 103 đường Kim Mã, Hà Nội"
+  },
+  "cccd": "",
+  "salary": "",
+  "skills": []
+ },
+ {
   "file": "NV-0035-trial.pdf",
   "fields": {
    "type": "trial",
-   "no": "125/2026/HĐTV",
+   "no": "129/2026/HĐTV",
    "code": "NV-0035",
    "name": "Đặng Quốc Bảo",
    "dept": "CNTT",
@@ -520,7 +652,8 @@
    "parent": "",
    "dob": "1990-12-25",
    "phone": "",
-   "email": ""
+   "email": "",
+   "salary": "15.500.000"
   },
   "cccd": "001094277165",
   "salary": "15.500.000",
@@ -530,7 +663,7 @@
   "file": "NV-0035-labor.pdf",
   "fields": {
    "type": "labor",
-   "no": "126/2026/HĐLĐ",
+   "no": "130/2026/HĐLĐ",
    "code": "NV-0035",
    "name": "Đặng Quốc Bảo",
    "dept": "CNTT",
@@ -540,7 +673,8 @@
    "parent": "",
    "dob": "1990-12-25",
    "phone": "",
-   "email": ""
+   "email": "",
+   "salary": "15.500.000"
   },
   "cccd": "001094277165",
   "salary": "15.500.000",
@@ -550,7 +684,7 @@
   "file": "NV-0035-cv.pdf",
   "fields": {
    "type": "cv",
-   "no": "127/2026/SYLL",
+   "no": "131/2026/SYLL",
    "code": "NV-0035",
    "name": "Đặng Quốc Bảo",
    "dept": "CNTT",
@@ -575,7 +709,7 @@
   "file": "NV-0035-health.pdf",
   "fields": {
    "type": "health",
-   "no": "128/2026/GKSK",
+   "no": "132/2026/GKSK",
    "code": "NV-0035",
    "name": "Đặng Quốc Bảo",
    "dept": "CNTT",
@@ -595,7 +729,7 @@
   "file": "NV-0035-degree.pdf",
   "fields": {
    "type": "degree",
-   "no": "129/2026/BC",
+   "no": "133/2026/BC",
    "code": "NV-0035",
    "name": "Đặng Quốc Bảo",
    "dept": "CNTT",
@@ -630,6 +764,37 @@
    "email": ""
   },
   "cccd": "001094277165",
+  "salary": "",
+  "skills": []
+ },
+ {
+  "file": "NV-0035-info.pdf",
+  "fields": {
+   "type": "info",
+   "no": "",
+   "code": "NV-0035",
+   "name": "Đặng Quốc Bảo",
+   "dept": "CNTT",
+   "title": "",
+   "start": "2026-11-28",
+   "end": "",
+   "parent": "",
+   "dob": "1990-12-25",
+   "phone": "",
+   "email": "",
+   "bank": "Vietcombank",
+   "account": "102366551535",
+   "holder": "DANG QUOC BAO",
+   "taxid": "Có",
+   "clinic": "Bệnh viện Bạch Mai",
+   "deps": "2",
+   "sos_name": "Vũ Văn Toàn",
+   "sos_rel": "Anh trai",
+   "sos_phone": "0955 635 365",
+   "home": "Xóm 9, xã Yên Hòa, huyện Yên Mô, Thanh Hóa",
+   "addr": "Số 106 đường Giải Phóng, Hà Nội"
+  },
+  "cccd": "",
   "salary": "",
   "skills": []
  }

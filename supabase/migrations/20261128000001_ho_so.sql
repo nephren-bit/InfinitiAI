@@ -24,6 +24,12 @@ create table public.records (
 );
 create index records_code on public.records (code);
 
+-- Ô mật của hồ sơ (lương, tài khoản, bảo hiểm): chỉ HR và Giám đốc đọc (108B, 109A).
+create table public.records_secret (
+  id text primary key references public.records (id),
+  data jsonb not null default '{}'
+);
+
 create table public.audit (
   id bigserial primary key,
   at timestamptz not null default now(),
@@ -64,7 +70,7 @@ $$;
 create function public.current_dept(p_code text) returns text
 language sql stable security definer set search_path = public as $$
   select data->'fields'->>'dept' from public.records
-  where code = p_code and status = 'stored' and data->'fields'->>'type' <> 'idcard'
+  where code = p_code and status = 'stored' and data->'fields'->>'type' not in ('idcard', 'info')
     and data->'fields'->>'start' <= to_char(now(), 'YYYY-MM-DD')
   order by data->'fields'->>'start' desc limit 1
 $$;
@@ -118,11 +124,11 @@ create policy records_read on public.records for select to authenticated using (
 );
 create policy records_add on public.records for insert to authenticated
   with check (public.my_role() = 'hr' and status in ('mask', 'review'));
--- 102B: HR được tự lưu kho riêng bản sao CCCD (trigger records_guard kiểm tra thêm).
+-- 102B, 110A: HR được tự lưu kho bản sao CCCD và phiếu thông tin (trigger records_guard kiểm tra thêm).
 create policy records_hr on public.records for update to authenticated
   using (public.my_role() = 'hr' and status not in ('stored', 'cancelled'))
   with check (public.my_role() = 'hr' and (status in ('mask', 'review', 'returned', 'tp', 'gd', 'cancelled')
-    or (status = 'stored' and data->'fields'->>'type' = 'idcard')));
+    or (status = 'stored' and data->'fields'->>'type' in ('idcard', 'info'))));
 create policy records_tp on public.records for update to authenticated
   using (public.my_role() = 'tp' and status = 'tp' and dept = public.my_dept())
   with check (public.my_role() = 'tp' and status in ('tp', 'gd', 'returned') and dept = public.my_dept());
@@ -150,9 +156,12 @@ begin
     end if;
   end if;
   if r = 'hr' and new.data->>'status' = 'stored' and old.data->>'status' is distinct from 'stored' then
-    -- Chỉ bản sao CCCD đang chờ rà soát, có ảnh thật trong kho ban-cccd, mới được HR lưu kho thẳng.
-    if not (old.data->>'status' = 'review' and new.data->'fields'->>'type' = 'idcard'
-            and exists (select 1 from storage.objects o where o.bucket_id = 'ban-cccd' and o.name = new.data->'files'->>'cccd')) then
+    -- Chỉ bản sao CCCD, phiếu thông tin đang chờ rà soát, có ảnh thật trong kho riêng, mới được HR lưu kho thẳng.
+    if not (old.data->>'status' = 'review' and (
+              (new.data->'fields'->>'type' = 'idcard' and exists (select 1 from storage.objects o
+                 where o.bucket_id = 'ban-cccd' and o.name = new.data->'files'->>'cccd'))
+           or (new.data->'fields'->>'type' = 'info' and exists (select 1 from storage.objects o
+                 where o.bucket_id = 'ban-phieu' and o.name = new.data->'files'->>'phieu')))) then
       raise exception 'Bước duyệt không hợp lệ';
     end if;
   end if;
@@ -165,6 +174,20 @@ create trigger records_guard before update on public.records
 -- App đọc hồ sơ qua view này. 100B: mọi vai trò nhận đủ trường, kể cả ngày sinh.
 create view public.records_v with (security_invoker = true) as
   select id, data from public.records;
+
+-- ---------- RLS: ô mật ----------
+-- HR, Giám đốc đọc ô mật của hồ sơ mình được xem; chỉ HR ghi, và chỉ khi hồ sơ chưa lưu kho.
+
+alter table public.records_secret enable row level security;
+create policy secret_read on public.records_secret for select to authenticated using (
+  public.my_role() in ('hr', 'gd') and exists (select 1 from public.records r where r.id = records_secret.id)
+);
+create policy secret_add on public.records_secret for insert to authenticated with check (
+  public.my_role() = 'hr' and exists (select 1 from public.records r where r.id = records_secret.id and r.status in ('mask', 'review', 'returned'))
+);
+create policy secret_edit on public.records_secret for update to authenticated
+  using (public.my_role() = 'hr' and exists (select 1 from public.records r where r.id = records_secret.id and r.status in ('mask', 'review', 'returned')))
+  with check (public.my_role() = 'hr');
 
 -- ---------- RLS: audit ----------
 
@@ -201,23 +224,25 @@ create trigger skills_stamp before insert on public.skills
 -- ---------- Kho file ----------
 -- ban-luu: bản lưu để xem trong app, không che nội dung (103B). HR, Trưởng phòng, Giám đốc xem.
 -- ban-cccd: ảnh bản sao CCCD. Chỉ HR và Giám đốc xem (101B).
+-- ban-phieu: ảnh phiếu thông tin nhân viên. Chỉ HR và Giám đốc xem (109A).
 -- ban-goc: file gốc. App chỉ được ghi, không ai đọc được qua app (78B, 99A).
 
 insert into storage.buckets (id, name, public, file_size_limit) values
   ('ban-luu', 'ban-luu', false, 15728640),
   ('ban-cccd', 'ban-cccd', false, 15728640),
+  ('ban-phieu', 'ban-phieu', false, 15728640),
   ('ban-goc', 'ban-goc', false, 15728640);
 
 create policy luu_read on storage.objects for select to authenticated using (
   bucket_id = 'ban-luu' and public.my_role() in ('hr', 'gd', 'tp')
   and exists (select 1 from public.records r where r.id = split_part(name, '/', 1))
 );
-create policy cccd_read on storage.objects for select to authenticated using (
-  bucket_id = 'ban-cccd' and public.my_role() in ('hr', 'gd')
+create policy han_che_read on storage.objects for select to authenticated using (
+  bucket_id in ('ban-cccd', 'ban-phieu') and public.my_role() in ('hr', 'gd')
   and exists (select 1 from public.records r where r.id = split_part(name, '/', 1))
 );
 create policy files_add on storage.objects for insert to authenticated with check (
-  bucket_id in ('ban-luu', 'ban-cccd', 'ban-goc') and public.my_role() = 'hr'
+  bucket_id in ('ban-luu', 'ban-cccd', 'ban-phieu', 'ban-goc') and public.my_role() = 'hr'
 );
 
 grant select on public.records_v to authenticated;

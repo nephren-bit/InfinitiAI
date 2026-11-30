@@ -13,7 +13,7 @@
   var TITLES = {
     trial: 'hop dong thu viec', labor: 'hop dong lao dong', annex: 'phu luc hop dong', nda: 'thoa thuan bao mat',
     decision: 'quyet dinh nhan su', health: 'giay kham suc khoe', cv: 'so yeu ly lich', degree: 'bang tot nghiep',
-    idcard: 'ban sao can cuoc'
+    idcard: 'ban sao can cuoc', info: 'phieu thong tin nhan vien'
   };
   var SUFFIX = { hdtv: 'HĐTV', hdld: 'HĐLĐ', plhd: 'PLHĐ', bmtt: 'BMTT', qd: 'QĐ', gksk: 'GKSK', syll: 'SYLL', bc: 'BC', cccd: 'CCCD' };
 
@@ -216,7 +216,30 @@
       if (issued && dates(issued.value)[0]) { f.start = dates(issued.value)[0]; conf.start = issued.conf; }
       if (until && dates(until.value)[0]) { f.end = dates(until.value)[0]; conf.end = until.conf; }
     }
-    var term = type === 'idcard' ? null : after(lines, type === 'cv' ? ['ngay lap'] : type === 'degree' ? ['ngay cap'] : ['thoi han']);
+    if (type === 'info') {
+      // Phiếu thông tin nhân viên (106ABCD, 107A).
+      var filed = after(lines, ['ngay khai']);
+      if (filed && dates(filed.value)[0]) { f.start = dates(filed.value)[0]; conf.start = filed.conf; }
+      put('bank', after(lines, ['ngan hang']));
+      put('account', after(lines, ['so tai khoan']), function (v) { return v.replace(/[oO]/g, '0').replace(/\D/g, ''); });
+      put('holder', after(lines, ['chu tai khoan']), function (v) { return tidy(v).toUpperCase(); });
+      put('taxid', after(lines, ['da dung cccd', 'dung cccd']), function (v) { var x = plain(v); return /khong/.test(x) ? 'Không' : /co/.test(x) ? 'Có' : ''; });
+      put('clinic', after(lines, ['noi kham chua benh', 'noi dang ky kham']));
+      put('deps', after(lines, ['so nguoi phu thuoc']), function (v) { return (v.replace(/[oO]/g, '0').match(/\d+/) || [''])[0]; });
+      put('sos_name', after(lines, ['nguoi lien he khan cap', 'nguoi lien he']));
+      put('sos_rel', after(lines, ['quan he']));
+      put('sos_phone', after(lines, ['sdt khan cap', 'so dien thoai khan cap', 'dien thoai khan cap']), function (v) { return v.replace(/[oO]/g, '0').replace(/[^\d +.]/g, '').replace(/\s+/g, ' ').trim(); });
+      put('home', after(lines, ['dia chi thuong tru', 'thuong tru']));
+      put('addr', after(lines, ['cho o hien tai', 'dia chi hien tai']));
+    }
+    if (C.PAID.indexOf(type) >= 0) {
+      // 108B: mức lương, ví dụ "Mức lương: 15.000.000 đồng/tháng".
+      put('salary', after(lines, ['muc luong']), function (v) {
+        var n = v.replace(/[oO]/g, '0').replace(/[^\d]/g, '').replace(/^0+/, '');
+        return n ? n.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
+      });
+    }
+    var term = C.direct(type) || type === 'info' ? null : after(lines, type === 'cv' ? ['ngay lap'] : type === 'degree' ? ['ngay cap'] : ['thoi han']);
     if (term) {
       var ds = dates(term.value);
       if (ds[0]) { f.start = ds[0]; conf.start = term.conf; }
@@ -238,7 +261,9 @@
       }
     }
 
-    var fields = C.clean($.extend({ type: type, no: '', code: '', name: '', dept: '', title: '', start: '', end: '', parent: '', dob: '', phone: '', email: '' }, f));
+    var blank = {};
+    C.FIELDS.forEach(function (d) { blank[d[0]] = ''; });
+    var fields = C.clean($.extend(blank, { type: type }, f));
     var flags = {};
     C.FIELDS.forEach(function (d) {
       var key = d[0];

@@ -5,7 +5,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import {fileURLToPath} from 'node:url';
 import {launch} from './cdp.mjs';
-import {documentHtml, scanHtml, skillsOf, personOf} from './docs.mjs';
+import {documentHtml, scanHtml, skillsOf, personOf, PAID, INFO_KEYS} from './docs.mjs';
 import {CATALOG} from './skills.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -22,16 +22,34 @@ vm.createContext(ctx);
 for (const f of ['contract-rules.js', 'store.js']) vm.runInContext(fs.readFileSync(path.join(APP, 'assets', f), 'utf8'), ctx);
 const base = ctx.Store.seed();
 
+const COPY = {idcard: 'cccd', info: 'phieu'};
 const records = base.contracts.map(k => {
   const r = JSON.parse(JSON.stringify(k));
   if (r.status === 'mask') r.status = 'review';
   delete r.simulated;
-  // Bản xem: bản sao CCCD ở kho ban-cccd (chỉ HR, Giám đốc), loại khác ở kho ban-luu. Không che (103B).
-  r.files = r.fields.type === 'idcard' ? {cccd: r.id + '/cccd.jpg', goc: r.id + '/goc.pdf'} : {luu: r.id + '/luu.jpg', goc: r.id + '/goc.pdf'};
+  // Bản xem: bản sao CCCD (ban-cccd), phiếu thông tin (ban-phieu) chỉ HR, Giám đốc; loại khác ở kho ban-luu. Không che (103B).
+  const copy = COPY[r.fields.type] || 'luu';
+  r.files = {[copy]: r.id + '/' + copy + '.jpg', goc: r.id + '/goc.pdf'};
   r.skills = skillsOf(r.fields);
+  // Ô có trên giấy mẫu: lương (108B) và các ô của phiếu thông tin.
+  const p = personOf(r.fields.code, r.fields);
+  const extra = PAID.includes(r.fields.type) ? {salary: p.salary} : r.fields.type === 'info' ? Object.fromEntries(INFO_KEYS.map(k => [k, p[k]])) : {};
+  Object.assign(r.fields, extra);
+  Object.assign(r.doc, extra);
   return r;
 });
 const byId = Object.fromEntries(records.map(r => [r.id, r]));
+
+// Ô mật để ở bảng records_secret, chỉ HR và Giám đốc đọc (108B, 109A). Danh sách lấy từ luật nghiệp vụ của app.
+const SECRET = ctx.Contracts.SECRET;
+function split(r) {
+  const pub = JSON.parse(JSON.stringify(r)), sec = {fields: {}, doc: {}};
+  let any = false;
+  for (const part of ['fields', 'doc']) for (const k of SECRET) {
+    if (k in pub[part]) { if (pub[part][k]) { sec[part][k] = pub[part][k]; any = true; } delete pub[part][k]; }
+  }
+  return {pub, sec: any ? sec : null};
+}
 
 const q = v => v === null || v === undefined ? 'null' : `'${String(v).replace(/'/g, "''")}'`;
 const sql = [];
@@ -60,7 +78,11 @@ begin
   end loop;
 end $$;`);
 
-for (const r of records) sql.push(`insert into public.records (id, data) values (${q(r.id)}, ${q(JSON.stringify(r))}::jsonb);`);
+for (const r of records) {
+  const {pub, sec} = split(r);
+  sql.push(`insert into public.records (id, data) values (${q(r.id)}, ${q(JSON.stringify(pub))}::jsonb);`);
+  if (sec) sql.push(`insert into public.records_secret (id, data) values (${q(r.id)}, ${q(JSON.stringify(sec))}::jsonb);`);
+}
 for (const s of CATALOG) sql.push(`insert into public.skills (name, grp, synonyms) values (${q(s[0])}, ${q(s[1])}, ${q('{' + (s[2] || []).map(x => '"' + x + '"').join(',') + '}')});`);
 sql.push(`insert into public.audit (who, text) values ('Hệ thống', 'Khởi tạo dữ liệu demo');`);
 sql.push('commit;');
@@ -87,13 +109,13 @@ for (const r of records) {
   fs.mkdirSync(dir, {recursive: true});
   await render(r, parentNoOf(r));
   fs.writeFileSync(path.join(dir, 'goc.pdf'), await c.pdf());
-  fs.writeFileSync(path.join(dir, r.fields.type === 'idcard' ? 'cccd.jpg' : 'luu.jpg'), await c.shot('jpeg', 80));
+  fs.writeFileSync(path.join(dir, (COPY[r.fields.type] || 'luu') + '.jpg'), await c.shot('jpeg', 80));
 }
 // Danh mục để upload-seed-files tìm đúng file khi mã hồ sơ trên máy chủ khác máy (cloud đã có hồ sơ tải thêm).
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(records.map(r => ({id: r.id, code: r.fields.code, type: r.fields.type, no: r.fields.no})), null, 1));
 console.log('seed files:', records.length);
 
-// Bộ file thử tải lên: 5 người mới × 6 loại (94B, 104A), bản sạch và bản scan, kèm đáp án.
+// Bộ file thử tải lên: 5 người mới × 7 loại (94B, 104A, 113A), bản sạch và bản scan, kèm đáp án.
 const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 const year = new Date().getFullYear();
 const people = [
@@ -103,7 +125,7 @@ const people = [
   ['NV-0034', 'Võ Ngọc Hân', 'Hành chính-HR', 'Chuyên viên nhân sự'],
   ['NV-0035', 'Đặng Quốc Bảo', 'CNTT', 'Kỹ sư kiểm thử']
 ];
-const TYPES = [['trial', 'HĐTV', 5, 65], ['labor', 'HĐLĐ', 66, 431], ['cv', 'SYLL', -3, null], ['health', 'GKSK', -10, 355], ['degree', 'BC', -900, null], ['idcard', '', -1200, 4600]];
+const TYPES = [['trial', 'HĐTV', 5, 65], ['labor', 'HĐLĐ', 66, 431], ['cv', 'SYLL', -3, null], ['health', 'GKSK', -10, 355], ['degree', 'BC', -900, null], ['idcard', '', -1200, 4600], ['info', '', -2, null]];
 fs.rmSync(SAMPLE, {recursive: true, force: true});
 fs.mkdirSync(path.join(SAMPLE, 'sach'), {recursive: true});
 fs.mkdirSync(path.join(SAMPLE, 'scan'), {recursive: true});
@@ -112,10 +134,13 @@ let n = 100;
 for (const [code, name, dept, title] of people) {
   for (const [type, suffix, from, to] of TYPES) {
     n++;
-    const p = personOf(code, {dept});
-    const card = type === 'idcard';
+    const p = personOf(code, {dept, name});
+    const card = type === 'idcard' || type === 'info';
     const fields = {type, no: card ? '' : `${n}/${year}/${suffix}`, code, name, dept, title: card ? '' : title, start: day(from), end: to === null ? '' : day(to), parent: '',
       dob: type === 'cv' ? p.dob : '', phone: type === 'cv' ? p.phone : '', email: type === 'cv' ? p.email : ''};
+    const p0 = personOf(code, {dept, name});
+    if (PAID.includes(type)) fields.salary = p0.salary;
+    if (type === 'info') INFO_KEYS.forEach(k => { fields[k] = p0[k]; });
     const rec = {id: '', fields};
     const file = `${code}-${type}.pdf`;
     await render(rec, '');
@@ -141,11 +166,11 @@ for (const [code, name, dept, title] of people) {
   }
 }
 fs.writeFileSync(path.join(SAMPLE, 'dap-an.json'), JSON.stringify(answers, null, 1));
-const TNAME = {trial: 'Hợp đồng thử việc', labor: 'Hợp đồng lao động', cv: 'Sơ yếu lý lịch, CV', health: 'Giấy khám sức khỏe', degree: 'Bằng cấp, chứng chỉ', idcard: 'Bản sao CCCD'};
+const TNAME = {trial: 'Hợp đồng thử việc', labor: 'Hợp đồng lao động', cv: 'Sơ yếu lý lịch, CV', health: 'Giấy khám sức khỏe', degree: 'Bằng cấp, chứng chỉ', idcard: 'Bản sao CCCD', info: 'Phiếu thông tin nhân viên'};
 fs.writeFileSync(path.join(SAMPLE, 'index.html'), `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>File mẫu để thử</title><link rel="icon" href="data:,"><link href="../../css/sb-admin-2.min.css" rel="stylesheet"></head>
 <body class="bg-light"><main class="container py-4"><h1 class="h3 text-gray-800">File hồ sơ mẫu để thử tải lên</h1>
-<p>Toàn bộ là <b>dữ liệu giả</b>, có chữ chìm "MẪU". 5 nhân viên mới × 6 loại hồ sơ. Bản sao CCCD chọn loại "Bản sao CCCD" khi tải lên: ảnh chỉ HR và Giám đốc xem, HR xác nhận là lưu kho. Bản <b>sạch</b> là PDF tạo từ máy tính; bản <b>scan</b> là ảnh nghiêng, nhòe như máy scan, để thử độ chính xác khi đọc chữ.
+<p>Toàn bộ là <b>dữ liệu giả</b>, có chữ chìm "MẪU". 5 nhân viên mới × 7 loại hồ sơ. Bản sao CCCD chọn loại "Bản sao CCCD" khi tải lên: ảnh chỉ HR và Giám đốc xem, HR xác nhận là lưu kho. Phiếu thông tin nhân viên cũng vậy; tài khoản, bảo hiểm trên phiếu và mức lương trên hợp đồng chỉ HR, Giám đốc thấy. Bản <b>sạch</b> là PDF tạo từ máy tính; bản <b>scan</b> là ảnh nghiêng, nhòe như máy scan, để thử độ chính xác khi đọc chữ.
 Đáp án đúng ở <a href="dap-an.json">dap-an.json</a>.</p>
 <div class="table-responsive"><table class="table table-bordered bg-white"><thead><tr><th>Nhân viên</th><th>Loại hồ sơ</th><th>Bản sạch</th><th>Bản scan</th></tr></thead><tbody>
 ${answers.map(a => `<tr><td>${a.fields.name}<div class="small">${a.fields.code} · ${a.fields.dept}</div></td><td>${TNAME[a.fields.type]}</td><td><a href="sach/${a.file}" download>Tải</a></td><td><a href="scan/${a.file}" download>Tải</a></td></tr>`).join('\n')}

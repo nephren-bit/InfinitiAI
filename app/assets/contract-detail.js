@@ -12,7 +12,7 @@
   function approving() { return (s.role === 'tp' && k.status === 'tp') || (s.role === 'gd' && k.status === 'gd'); }
   function checkingMask() { return s.role === 'hr' && k.status === 'mask'; }
   function canOriginal() { return s.role === 'hr' || s.role === 'gd'; }
-  function isIdcard() { return k.fields.type === 'idcard'; }
+  function copy() { return C.copyOf(k.fields.type); }
 
   /* ---------- Tài liệu ---------- */
 
@@ -25,7 +25,8 @@
     health: 'Kết luận: Đủ sức khỏe làm việc.',
     cv: 'Quá trình học tập và công tác: theo bản khai kèm theo.',
     degree: 'Xếp loại tốt nghiệp: Khá. Hình thức đào tạo: Chính quy.',
-    idcard: 'Bản sao căn cước công dân kèm hồ sơ nhân viên.'
+    idcard: 'Bản sao căn cước công dân kèm hồ sơ nhân viên.',
+    info: 'Thông tin do nhân viên tự khai.'
   };
 
   // Bản mô phỏng khi hồ sơ chưa có file thật; các dòng HR chọn che thêm thì vẽ vệt đen.
@@ -64,12 +65,13 @@
       '<p class="text-center mt-4 mb-0 small">BẢN LƯU TRỮ v' + k.version + '</p></div>';
   }
 
-  // Bản xem trong app: bản sao CCCD chỉ HR, Giám đốc; loại khác là bản lưu cho cả ba vai trò.
+  // Bản xem trong app: bản sao CCCD, phiếu thông tin chỉ HR, Giám đốc; loại khác là bản lưu cho cả ba vai trò.
   function copies() {
-    if (isIdcard()) return canOriginal() ? [['cccd', 'Bản sao CCCD']] : [];
-    return [['luu', 'Bản lưu']];
+    var c = copy();
+    if (c.restricted && !canOriginal()) return [];
+    return [[c.key, c.restricted ? C.TYPES[k.fields.type] : 'Bản lưu']];
   }
-  function copyName() { return isIdcard() ? 'bản sao CCCD' : 'bản lưu'; }
+  function copyName() { return copy().name; }
   function shownCopy() { return copies().some(function (c) { return c[0] === view; }) ? view : copies()[0][0]; }
 
   function mark() {
@@ -115,7 +117,7 @@
       c.toBlob(function (blob) {
         var a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = k.id + (isIdcard() ? '-ban-sao-cccd.jpg' : '-ban-luu.jpg');
+        a.download = k.id + '-' + C.plain(copy().name).replace(/ /g, '-') + '.jpg';
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
       }, 'image/jpeg', 0.9);
@@ -126,8 +128,8 @@
 
   function documentCard() {
     if (k.files && !copies().length) {
-      return UI.card('Tài liệu · v' + k.version, '<div class="alert alert-secondary small mb-0" id="cccdLocked">' + icon('lock', 'mr-1') +
-        'Ảnh bản sao CCCD chỉ HR và Giám đốc được xem. Bạn xem được thông tin trên form.</div>');
+      return UI.card('Tài liệu · v' + k.version, '<div class="alert alert-secondary small mb-0" id="fileLocked">' + icon('lock', 'mr-1') +
+        'Ảnh ' + esc(copy().name) + ' chỉ HR và Giám đốc được xem. Bạn xem được các ô không mật trên form.</div>');
     }
     if (k.files) {
       var cur = shownCopy();
@@ -136,7 +138,7 @@
           return '<li class="nav-item"><a href="#" class="nav-link py-1' + (t[0] === cur ? ' active' : '') + '" data-doc="' + t[0] + '">' + t[1] + '</a></li>';
         }).join('') + '</ul>' + (canOriginal() ? '<button type="button" class="btn btn-sm btn-outline-primary" id="downloadDoc">' + icon('download', 'mr-1') + 'Tải về</button>' : '') + '</div>' +
         '<div class="doc-view p-2"><div class="doc-img" id="docImg"></div></div>' +
-        '<div class="small mt-2 text-break">' + (isIdcard() ? 'Ảnh bản sao CCCD chỉ HR và Giám đốc xem. ' : '') +
+        '<div class="small mt-2 text-break">' + (copy().restricted ? 'Ảnh ' + esc(copy().name) + ' chỉ HR và Giám đốc xem. ' : '') +
           'Link xem do máy chủ cấp, hết hạn sau 5 phút, mỗi lần mở đều ghi nhật ký. File gốc nằm trong kho khóa, không mở trong app.</div>');
     }
     var shown = !canOriginal() ? 'masked' : view || (checkingMask() ? 'masked' : 'original');
@@ -167,6 +169,7 @@
   function input(key, f) {
     var value = f[key] || '', attr = ' class="' + (key === 'type' || key === 'dept' || key === 'parent' ? 'custom-select custom-select-sm' : 'form-control form-control-sm') +
       (k.flags[key] ? ' border-left-warning' : '') + '" id="cf-' + key + '" data-field="' + key + '"';
+    if (key === 'taxid') attr = attr.replace('form-control form-control-sm', 'custom-select custom-select-sm');
     function select(list) {
       return '<select' + attr + '>' + list.map(function (o) {
         return '<option value="' + esc(o[0]) + '"' + (o[0] === value ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
@@ -174,8 +177,9 @@
     }
     if (key === 'type') return select(Object.keys(C.TYPES).map(function (t) { return [t, C.TYPES[t]]; }));
     if (key === 'dept') return select(Store.DEPTS.map(function (d) { return [d, d]; }));
+    if (key === 'taxid') return select([['', 'Chưa rõ'], ['Có', 'Có'], ['Không', 'Không']]);
     if (key === 'parent') return select([['', 'Chọn hợp đồng gốc…']].concat(C.parents(s, f.code, k.id).map(function (p) { return [p.id, p.fields.no + ' · ' + C.TYPES[p.fields.type]]; })));
-    var kind = key === 'start' || key === 'end' || key === 'dob' ? 'date' : key === 'email' ? 'email' : key === 'phone' ? 'tel' : 'text';
+    var kind = key === 'start' || key === 'end' || key === 'dob' ? 'date' : key === 'email' ? 'email' : key === 'phone' || key === 'sos_phone' ? 'tel' : 'text';
     return '<input' + attr + ' type="' + kind + '" value="' + esc(value) + '" maxlength="120"' + (key === 'code' ? ' placeholder="NV-0001"' : '') + '>';
   }
 
@@ -188,10 +192,11 @@
     var rows = C.FIELDS.map(function (def) {
       var key = def[0], why = k.flags[key], hide = C.hidden(s, key);
       var star = edit && required(key, f.type) ? ' *' : '';
+      var lock = C.secret(key) && !hide ? ' <span class="badge badge-light border font-weight-normal" title="Chỉ HR và Giám đốc thấy">' + icon('lock') + ' mật</span>' : '';
       var value = edit ? input(key, f) : '<div class="font-weight-bold text-gray-800 text-break pt-1" data-value="' + key + '">' +
         (hide ? '<span class="text-gray-500 font-weight-normal">Ẩn với Trưởng phòng</span>' : esc(C.text(s, key, f[key])) || '—') + '</div>';
       return '<div class="contract-field row" data-row="' + key + '"' + (C.uses(f.type, key) ? '' : ' hidden') + '>' +
-        '<div class="col-md-7"><label class="small mb-1"' + (edit ? ' for="cf-' + key + '"' : '') + '><span data-label>' + C.label(f.type, key) + '</span><span data-star>' + star + '</span></label>' + value +
+        '<div class="col-md-7"><label class="small mb-1"' + (edit ? ' for="cf-' + key + '"' : '') + '><span data-label>' + C.label(f.type, key) + '</span><span data-star>' + star + '</span>' + lock + '</label>' + value +
           (edit && why ? '<div class="custom-control custom-checkbox small mt-1"><input class="custom-control-input" type="checkbox" id="chk-' + key + '" data-check="' + key + '"' + (k.checked[key] ? ' checked' : '') + '>' +
             '<label class="custom-control-label" for="chk-' + key + '">' + esc(why) + ' · đã kiểm tra</label></div>' : '') +
         '</div><div class="col-md-5">' + threads(key) +
@@ -279,8 +284,8 @@
     if (k.status === 'tp' && !C.hasHead(s, k.fields.dept)) {
       html += '<div class="alert alert-danger small">Phòng này hiện không có Trưởng phòng hoạt động. Cần Admin mở hoặc cấp tài khoản.</div>';
     }
-    if (isIdcard() && k.status !== 'stored') {
-      html += '<div class="alert alert-info small" id="directAlert">Bản sao CCCD không qua Trưởng phòng, Giám đốc: HR xác nhận form là lưu kho.</div>';
+    if (C.direct(k.fields.type) && k.status !== 'stored') {
+      html += '<div class="alert alert-info small" id="directAlert">' + esc(C.TYPES[k.fields.type]) + ' không qua Trưởng phòng, Giám đốc: HR xác nhận form là lưu kho.</div>';
     }
     if (k.status === 'stored') {
       html += '<div class="alert alert-success small" id="storedAlert">Đã lưu kho, chỉ xem, không sửa được. Có giấy tờ mới thì tải lên thành hồ sơ mới.</div>';
@@ -359,7 +364,7 @@
   function routeInfo() {
     var r = C.route(s, values());
     $('#routeInfo').attr('class', 'small mt-3 text-' + (r.error ? 'danger' : 'primary'))
-      .text(r.error || (r.to === 'stored' ? 'Xác nhận xong lưu kho luôn (bản sao CCCD không qua duyệt).'
+      .text(r.error || (r.to === 'stored' ? 'Xác nhận xong lưu kho luôn (' + C.TYPES[values().type] + ' không qua duyệt).'
         : r.self ? 'Xác nhận xong chuyển thẳng Giám đốc (hồ sơ của Trưởng phòng).' : 'Xác nhận xong chuyển Trưởng phòng ' + values().dept + '.'));
   }
 

@@ -37,6 +37,23 @@
       '<p class="small mt-2 mb-0">Lấy từ sơ yếu lý lịch <a href="chi-tiet-hop-dong.html?id=' + c.from + '&amp;from=kho">' + c.from + '</a>.</p>'
       : '<p class="mb-0" id="noContact">Chưa có sơ yếu lý lịch trong kho nên chưa có thông tin liên hệ.</p>';
 
+    // Phiếu thông tin mới nhất (112A): liên hệ khẩn cấp, địa chỉ cho HR, Trưởng phòng, Giám đốc (109A).
+    var inf = p.info, infoLink = function (id) { return '<p class="small mt-2 mb-0">Lấy từ <a href="chi-tiet-hop-dong.html?id=' + id + '&amp;from=kho">' + id + '</a>.</p>'; };
+    var sos = inf ? info([
+      ['Người liên hệ khẩn cấp', esc(inf.sos_name) + (inf.sos_rel ? ' (' + esc(inf.sos_rel) + ')' : ''), 'sos_name'],
+      ['SĐT người liên hệ', esc(inf.sos_phone), 'sos_phone'],
+      ['Địa chỉ thường trú', esc(inf.home), 'home'], ['Chỗ ở hiện tại', esc(inf.addr), 'addr']]) + infoLink(inf.from)
+      : '<p class="mb-0" id="noInfo">Chưa có phiếu thông tin nhân viên trong kho.</p>';
+
+    // Lương, tài khoản, bảo hiểm: chỉ HR và Giám đốc (108B, 109A). Trưởng phòng không nhận được các ô này từ máy chủ.
+    var money = s.role === 'tp' ? '' : UI.card('Lương, tài khoản, bảo hiểm · chỉ HR và Giám đốc', '<div id="secretInfo">' + info([
+      ['Mức lương', p.salary ? esc(p.salary.value) + ' đồng/tháng' : '', 'salary'],
+      ['Ngân hàng', inf && esc(inf.bank), 'bank'], ['Số tài khoản', inf && esc(inf.account), 'account'], ['Chủ tài khoản', inf && esc(inf.holder), 'holder'],
+      ['Dùng CCCD làm mã số thuế, mã BHXH', inf && esc(inf.taxid), 'taxid'],
+      ['Nơi khám chữa bệnh ban đầu', inf && esc(inf.clinic), 'clinic'], ['Số người phụ thuộc', inf && esc(inf.deps), 'deps']]) +
+      '<p class="small mt-2 mb-0">Lương theo ' + (p.salary ? '<a href="chi-tiet-hop-dong.html?id=' + p.salary.from + '&amp;from=kho">' + p.salary.from + '</a>' : 'hồ sơ có lương mới nhất') +
+      ', các ô còn lại theo ' + (inf ? '<a href="chi-tiet-hop-dong.html?id=' + inf.from + '&amp;from=kho">' + inf.from + '</a>' : 'phiếu thông tin mới nhất') + '.</p></div>');
+
     var warn = p.missing.map(function (m) {
       return '<li class="list-group-item px-0 py-2 text-danger" data-missing>' + icon('exclamation-circle', 'mr-2') + 'Thiếu ' + esc(m) + '</li>';
     }).concat(p.expired ? ['<li class="list-group-item px-0 py-2 text-danger" data-expired>' + icon('exclamation-circle', 'mr-2') + 'Giấy khám sức khỏe đã hết hạn ngày ' + C.date(p.expired.fields.end) + '</li>'] : [])
@@ -72,8 +89,8 @@
 
     $('#main').html(
       UI.head('Hồ sơ cá nhân', '<a class="btn btn-sm btn-light border" href="kho-hop-dong.html?by=person&amp;a=' + encodeURIComponent(p.code) + '">' + icon('arrow-left', 'mr-1') + 'Về kho</a>') +
-      '<div class="row"><div class="col-lg-6">' + UI.card('Thông tin cơ bản', basic) + '</div>' +
-        '<div class="col-lg-6">' + UI.card('Thông tin liên hệ', contact) +
+      '<div class="row"><div class="col-lg-6">' + UI.card('Thông tin cơ bản', basic) + money + '</div>' +
+        '<div class="col-lg-6">' + UI.card('Thông tin liên hệ', contact) + UI.card('Liên hệ khẩn cấp, địa chỉ', '<div id="sosInfo">' + sos + '</div>') +
           UI.card('Cảnh báo', warn ? '<ul class="list-group list-group-flush" id="warnings">' + warn + '</ul>' : '<p class="mb-0 text-success" id="warnings">' + icon('check-circle', 'mr-1') + 'Đủ giấy tờ, không có hồ sơ sắp hết hạn.</p>') +
       '</div></div>' +
       '<div class="row"><div class="col-xl-8">' + UI.card('Hồ sơ đã lưu kho · ' + records.length, '<div id="records">' + groups + '</div>') + '</div>' +

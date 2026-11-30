@@ -63,9 +63,9 @@ try {
     return done;
   }
   function compare(label, f, ans) {
-    const keys = ['no', 'code', 'name', 'dept', 'title', 'start', 'end', ...(ans.fields.type === 'cv' ? ['dob', 'phone', 'email'] : [])].filter(k => ans.fields[k]);
+    const keys = Object.keys(ans.fields).filter(k => k !== 'type' && ans.fields[k] && (ans.fields.type === 'cv' || !['dob', 'phone', 'email'].includes(k)));
     const wrong = keys.filter(k => !same(f[k], ans.fields[k]));
-    ok(`${label}: ${keys.length - wrong.length}/${keys.length} trường đúng`, wrong.length <= 1, wrong.map(k => `${k}: "${f[k]}" ≠ "${ans.fields[k]}"`).join('; '));
+    ok(`${label}: ${keys.length - wrong.length}/${keys.length} trường đúng`, wrong.length <= Math.max(1, Math.floor(keys.length / 7)), wrong.map(k => `${k}: "${f[k]}" ≠ "${ans.fields[k]}"`).join('; '));
     return wrong;
   }
 
@@ -146,16 +146,45 @@ try {
 
     ok('TP CNTT đăng nhập lại', await login('tp.cntt@example.com'));
     await go('chi-tiet-hop-dong.html?id=' + id + '&from=kho');
-    ok('TP thấy thông tin nhưng không thấy ảnh CCCD', (await c.ev("!!document.querySelector('#cccdLocked') && !document.querySelector('#docImg')")) && /NV-0031/.test(await text('#main')));
+    ok('TP thấy thông tin nhưng không thấy ảnh CCCD', (await c.ev("!!document.querySelector('#fileLocked') && !document.querySelector('#docImg')")) && /NV-0031/.test(await text('#main')));
     ok('GĐ đăng nhập lại', await login('giamdoc@example.com'));
     await go('chi-tiet-hop-dong.html?id=' + id + '&from=kho');
     ok('GĐ xem ảnh bản sao CCCD', await wait("(document.querySelector('#docImg img')||{}).naturalWidth > 500", 15000));
     ok('HR đăng nhập lần ba', await login('hr@example.com'));
   }
 
+  // Phiếu thông tin nhân viên (105A–113A): ô mật chỉ HR, Giám đốc; liên hệ khẩn cấp cả Trưởng phòng.
+  const form = answers.find(a => a.file === 'NV-0031-info.pdf');
+  if (await upload('sach/NV-0031-info.pdf', 'info', 'CNTT', 'Phiếu thông tin')) {
+    ok('Phiếu: báo chỉ HR và Giám đốc xem ảnh', /chỉ HR và Giám đốc/.test(await text('#copyTitle')));
+    await click('[data-act=send]');
+    ok('Phiếu: sang màn rà soát', await wait("/chi-tiet-hop-dong/.test(location.pathname) && !!document.querySelector('#cf-account')", 30000));
+    const id = await c.ev("new URLSearchParams(location.search).get('id')");
+    const k = await state(`Contracts.find(s, '${id}')`);
+    ok('Phiếu: ảnh ở kho riêng', k.files && k.files.phieu && !k.files.luu, JSON.stringify(k.files));
+    compare('Phiếu thông tin', k.fields, form);
+    await c.ev("document.querySelectorAll('[data-check]').forEach(e => e.checked = true)");
+    await click('[data-act=submit]');
+    await sleep(1500);
+    ok('Phiếu: HR xác nhận là lưu kho', (await state(`Contracts.find(s, '${id}').status`)) === 'stored', await text('#notice'));
+    ok('Phiếu: máy chủ lưu ô mật riêng', await c.ev(`Backend.db.from('records_secret').select('data').eq('id', '${id}').single().then(r => !!(r.data && r.data.data.fields.account))`));
+
+    ok('TP CNTT đăng nhập xem phiếu', await login('tp.cntt@example.com'));
+    await go('chi-tiet-hop-dong.html?id=' + id + '&from=kho');
+    ok('TP: không thấy ảnh phiếu', await c.ev("!!document.querySelector('#fileLocked')"));
+    ok('TP: thấy liên hệ khẩn cấp, không thấy tài khoản', (await text('[data-value=sos_phone]')).length > 5 && /Ẩn với Trưởng phòng/.test(await text('[data-value=account]')));
+    ok('TP: máy chủ không gửi số tài khoản', await state(`!('account' in Contracts.find(s, '${id}').fields)`));
+    await go('ho-so-nhan-vien.html?code=NV-0012');
+    ok('TP: hồ sơ cá nhân có liên hệ khẩn cấp, không có khung lương', /\d/.test(await text('#sosInfo')) && !(await c.ev("!!document.querySelector('#secretInfo')")));
+    ok('HR đăng nhập lần bốn', await login('hr@example.com'));
+    await go('ho-so-nhan-vien.html?code=NV-0012');
+    ok('HR: hồ sơ cá nhân có mức lương và tài khoản', /đồng\/tháng/.test(await text('#secretInfo')) && /\d{8,}/.test(await text('#secretInfo')));
+  }
+
   // Giấy tờ bắt buộc có bản sao CCCD (104A)
   await go('ho-so-nhan-vien.html?code=NV-0013');
   ok('Hồ sơ cá nhân báo thiếu bản sao CCCD', /Thiếu Bản sao CCCD/.test(await text('#warnings')));
+  ok('Hồ sơ cá nhân báo thiếu phiếu thông tin', /Thiếu Phiếu thông tin nhân viên/.test(await text('#warnings')));
   await go('ho-so-nhan-vien.html?code=NV-0012');
   ok('NV-0012 có bản sao CCCD, chức danh lấy từ hồ sơ công việc', !/Bản sao CCCD/.test(await text('#warnings')) && /Trưởng nhóm phát triển/.test(await text('[data-info=title]')));
 

@@ -1,7 +1,8 @@
 /* Màn Hồ sơ nhân viên: tải hồ sơ và theo dõi.
    Luồng tải: chọn file → đọc chữ trên máy HR → quy tắc điền form → HR xem lại → tải lên.
    Không che nội dung (103B). File gốc vào kho khóa, app không mở lại được. Bản xem trong app:
-   bản lưu (kho ban-luu) cho HR, Trưởng phòng, Giám đốc; riêng bản sao CCCD vào kho ban-cccd, chỉ HR và Giám đốc xem (101B). */
+   bản lưu (kho ban-luu) cho HR, Trưởng phòng, Giám đốc; bản sao CCCD (kho ban-cccd) và phiếu thông tin (kho ban-phieu)
+   chỉ HR và Giám đốc xem (101B, 109A). */
 (function ($) {
   'use strict';
 
@@ -30,7 +31,7 @@
           options([['', 'Chọn loại…']].concat(Object.keys(C.TYPES).map(function (t) { return [t, C.TYPES[t]]; })), old ? old.fields.type : job.type) + '</select></div>' +
         '<div class="form-group col-md-6"><label for="cDept">Phòng ban *</label><select class="custom-select" id="cDept">' +
           options([['', 'Chọn phòng ban…']].concat(Store.DEPTS.map(function (d) { return [d, d]; })), old ? old.fields.dept : job.dept) + '</select></div>' +
-      '</div><p class="small">Chữ được đọc ngay trên máy của bạn, file không gửi tới dịch vụ AI bên ngoài. Sau khi đọc, bạn xem lại rồi mới tải lên. Ảnh CCCD tải riêng với loại "Bản sao CCCD".</p>' +
+      '</div><p class="small">Chữ được đọc ngay trên máy của bạn, file không gửi tới dịch vụ AI bên ngoài. Sau khi đọc, bạn xem lại rồi mới tải lên. Ảnh CCCD tải riêng với loại "Bản sao CCCD"; tài khoản, bảo hiểm, liên hệ khẩn cấp ở "Phiếu thông tin nhân viên".</p>' +
       '<div class="text-right">' + (old ? '<a class="btn btn-sm btn-light border mr-1" href="chi-tiet-hop-dong.html?id=' + old.id + '">Hủy</a>' : '') +
         UI.button('read', 'Đọc file', 'primary', 'search') + '</div></div></div>';
   }
@@ -41,7 +42,7 @@
       '<p class="small mb-0">' + esc(job.file.name) + ' · ' + esc(C.TYPES[job.type]) + '</p>';
   }
 
-  function idcard() { return job.type === 'idcard'; }
+  function restricted() { return C.copyOf(job.type).restricted; }
 
   function checkStep() {
     var x = job.extracted, notes = x.notes;
@@ -50,8 +51,8 @@
         (job.result.skipped ? '<br>File dài hơn 4 trang, chỉ đọc 4 trang đầu.' : '') +
         notes.map(function (n) { return '<br>' + UI.icon('exclamation-triangle', 'mr-1') + esc(n); }).join('') + '</div>' +
       '<div class="row"><div class="col-lg-8"><h3 class="h6 font-weight-bold" id="copyTitle">' +
-        (idcard() ? 'Bản sao CCCD · chỉ HR và Giám đốc xem' : 'Bản lưu · HR, Trưởng phòng, Giám đốc xem') + '</h3><p class="small">' +
-        (idcard() ? 'Trưởng phòng chỉ thấy thông tin trên form, không thấy ảnh. HR xác nhận form là lưu kho, không qua duyệt.' : 'Không che nội dung. File gốc vào kho khóa.') + '</p>' +
+        (restricted() ? esc(C.TYPES[job.type]) + ' · chỉ HR và Giám đốc xem' : 'Bản lưu · HR, Trưởng phòng, Giám đốc xem') + '</h3><p class="small">' +
+        (restricted() ? 'Trưởng phòng không thấy ảnh, chỉ thấy các ô không mật trên form. HR xác nhận form là lưu kho, không qua duyệt.' : 'Không che nội dung. File gốc vào kho khóa.') + '</p>' +
         '<div class="doc-view p-2"><div class="ocr-preview"><div class="ocr-stage"><img src="' + job.view.url + '" alt="Xem trước file"></div></div></div></div></div>' +
       '<div class="text-right mt-2">' + UI.button('again', 'Chọn file khác', 'secondary', 'redo') + UI.button('send', job.sending ? 'Đang tải lên…' : 'Tải lên', 'success', 'upload', job.sending ? 'disabled' : '') + '</div>';
   }
@@ -152,8 +153,8 @@
     var version = old ? old.version + 1 : 1;
     var dir = id + '/' + (version > 1 ? 'v' + version + '/' : '');
     var ext = (job.file.name.match(/\.(pdf|jpe?g|png)$/i) || ['', 'pdf'])[1].toLowerCase();
-    // Bản xem: bản sao CCCD vào kho riêng chỉ HR, Giám đốc đọc được; loại khác vào kho bản lưu.
-    var copy = idcard() ? 'cccd' : 'luu', bucket = idcard() ? 'ban-cccd' : 'ban-luu';
+    // Bản xem: bản sao CCCD, phiếu thông tin vào kho riêng chỉ HR, Giám đốc đọc được; loại khác vào kho bản lưu.
+    var cp = C.copyOf(job.type), copy = cp.key, bucket = cp.bucket;
     var files = { goc: dir + 'goc.' + ext };
     files[copy] = dir + copy + '.jpg';
     job.sending = true;
@@ -163,7 +164,7 @@
       .then(function () { return Backend.upload(bucket, files[copy], job.view.blob, 'image/jpeg'); })
       .then(function () {
         var now = new Date().toISOString(), fields = $.extend({}, x.fields, { dept: x.fields.dept || job.dept });
-        var text = (idcard() ? 'Tải bản sao CCCD v' : 'Tải hồ sơ v') + version + ': đọc chữ trên máy HR';
+        var text = (C.direct(job.type) ? 'Tải ' + C.TYPES[job.type].toLowerCase() + ' v' : 'Tải hồ sơ v') + version + ': đọc chữ trên máy HR';
         var done = app.commit(old ? 'Đã tải bản mới v' + version + ', hồ sơ quay lại bước rà soát' : 'Đã tải hồ sơ, mời rà soát form', function (st) {
           if (st.role !== 'hr') return false;
           if (old) {

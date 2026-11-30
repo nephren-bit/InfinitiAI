@@ -4,7 +4,8 @@
 export const TITLES = {
   trial: 'HỢP ĐỒNG THỬ VIỆC', labor: 'HỢP ĐỒNG LAO ĐỘNG', annex: 'PHỤ LỤC HỢP ĐỒNG LAO ĐỘNG',
   nda: 'THỎA THUẬN BẢO MẬT THÔNG TIN', decision: 'QUYẾT ĐỊNH NHÂN SỰ', health: 'GIẤY KHÁM SỨC KHỎE',
-  cv: 'SƠ YẾU LÝ LỊCH', degree: 'BẰNG TỐT NGHIỆP ĐẠI HỌC', idcard: 'BẢN SAO CĂN CƯỚC CÔNG DÂN'
+  cv: 'SƠ YẾU LÝ LỊCH', degree: 'BẰNG TỐT NGHIỆP ĐẠI HỌC', idcard: 'BẢN SAO CĂN CƯỚC CÔNG DÂN',
+  info: 'PHIẾU THÔNG TIN NHÂN VIÊN'
 };
 export const PAID = ['trial', 'labor', 'annex', 'decision'];
 // Loại ghi số CCCD bằng chữ trong nội dung (không kèm ảnh thẻ).
@@ -28,6 +29,12 @@ const SKILLS = {
 };
 const MAJOR = { 'CNTT': 'Công nghệ thông tin', 'Kinh doanh': 'Quản trị kinh doanh', 'Kế toán': 'Kế toán', 'Hành chính-HR': 'Quản trị nhân lực' };
 const HOME = ['Hà Nội', 'Nam Định', 'Thanh Hóa', 'Nghệ An', 'Hải Phòng', 'Bắc Ninh', 'Đà Nẵng'];
+const BANK = ['Vietcombank', 'BIDV', 'Techcombank', 'VietinBank', 'MB Bank'];
+const CLINIC = ['Bệnh viện Bạch Mai', 'Bệnh viện E', 'Bệnh viện Thanh Nhàn', 'Bệnh viện Đa khoa Đức Giang', 'Bệnh viện Xanh Pôn'];
+const REL = ['Mẹ', 'Bố', 'Vợ', 'Chồng', 'Chị gái', 'Anh trai'];
+const SOS = ['Nguyễn Thị Lan', 'Trần Văn Bình', 'Lê Thị Hoa', 'Phạm Văn Hùng', 'Đỗ Thị Mai', 'Vũ Văn Toàn'];
+const STREET = ['Láng Hạ', 'Trần Duy Hưng', 'Nguyễn Trãi', 'Cầu Giấy', 'Kim Mã', 'Giải Phóng'];
+const ascii = v => String(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, m => m === 'đ' ? 'd' : 'D');
 
 const num = code => Number(String(code).replace(/\D/g, '')) || 1;
 const vnDate = iso => iso ? iso.split('-').reverse().join('/') : '';
@@ -47,7 +54,19 @@ export function personOf(code, f = {}) {
     salary: money(8000000 + (n % 10) * 1500000),
     skills: [skills[n % skills.length], skills[(n + 1) % skills.length], skills[(n + 2) % skills.length], 'Excel'].filter((v, i, a) => a.indexOf(v) === i),
     major: MAJOR[f.dept] || 'Công nghệ thông tin',
-    cert: n % 2 ? 'TOEIC 750' : 'IELTS 6.5'
+    cert: n % 2 ? 'TOEIC 750' : 'IELTS 6.5',
+    // Phiếu thông tin nhân viên (mọi số liệu đều giả).
+    bank: BANK[n % BANK.length],
+    account: String(1020000000 + n * 104729).slice(0, 10) + String(n % 100).padStart(2, '0'),
+    holder: ascii(f.name || '').toUpperCase(),
+    taxid: 'Có',
+    clinic: CLINIC[n % CLINIC.length],
+    deps: String(n % 3),
+    sos_name: SOS[n % SOS.length],
+    sos_rel: REL[n % REL.length],
+    sos_phone: `09${String(20 + n % 79)} ${String(100 + (n * 41) % 900)} ${String(100 + (n * 59) % 900)}`,
+    home: `Xóm ${n % 9 + 1}, xã Yên Hòa, huyện Yên Mô, ${HOME[(n + 2) % HOME.length]}`,
+    addr: `Số ${n * 3 % 200 + 1} đường ${STREET[n % STREET.length]}, Hà Nội`
   };
 }
 
@@ -104,10 +123,27 @@ function idcardHtml(rec) {
     <div class="note"><p class="ln">Kèm hồ sơ nhân viên: ${f.code}</p><p class="ln">Phòng ban: ${f.dept}</p><p class="body">${BODY.idcard}</p></div>`, foot)}</body></html>`;
 }
 
+// Phiếu thông tin nhân viên tự khai (105A, 106ABCD, 107A).
+export const INFO_KEYS = ['bank', 'account', 'holder', 'taxid', 'clinic', 'deps', 'sos_name', 'sos_rel', 'sos_phone', 'home', 'addr'];
+function infoHtml(rec) {
+  const f = rec.fields, p = personOf(f.code, f);
+  const foot = `Tài liệu mẫu cho buổi demo · ${rec.id || ''} · dữ liệu giả`;
+  const sec = (title, rows) => `<p class="ln"><b>${title}</b></p>` + rows.map(r => `<p class="ln">${r}</p>`).join('');
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><style>${CSS}</style></head><body>${page(`
+    <div class="hd"><div><b>CÔNG TY TNHH MINH HỌA</b>Phòng Hành chính-HR</div><div><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b>Độc lập - Tự do - Hạnh phúc</div></div>
+    <h1>${TITLES.info}</h1><p class="no">(Nhân viên tự khai)</p>
+    ${sec('I. Thông tin chung', [`Họ và tên: ${f.name}`, `Mã nhân viên: ${f.code}`, `Phòng ban: ${f.dept}`, `Ngày khai: ${vnDate(f.start)}`])}
+    ${sec('II. Tài khoản nhận lương', [`Ngân hàng: ${p.bank}`, `Số tài khoản: ${p.account}`, `Chủ tài khoản: ${p.holder}`])}
+    ${sec('III. Thuế, bảo hiểm', [`Đã dùng CCCD làm mã số thuế, mã BHXH: ${p.taxid}`, `Nơi khám chữa bệnh ban đầu: ${p.clinic}`, `Số người phụ thuộc: ${p.deps}`])}
+    ${sec('IV. Liên hệ', [`Địa chỉ thường trú: ${p.home}`, `Chỗ ở hiện tại: ${p.addr}`, `Người liên hệ khẩn cấp: ${p.sos_name}`, `Quan hệ: ${p.sos_rel}`, `SĐT khẩn cấp: ${p.sos_phone}`])}
+    <div class="sign"><div>NGƯỜI KHAI<span>(đã ký)</span></div><div>PHÒNG HÀNH CHÍNH-HR<span>(đã nhận)</span></div></div>`, foot)}</body></html>`;
+}
+
 // rec: { id, fields: {type,no,code,name,dept,title,start,end,parent,dob,phone,email} }, parentNo: số văn bản hợp đồng gốc
 export function documentHtml(rec, opts = {}) {
   const f = rec.fields, p = personOf(f.code, f), t = f.type;
   if (t === 'idcard') return idcardHtml(rec);
+  if (t === 'info') return infoHtml(rec);
   const lines = [
     `Họ và tên: ${f.name}`,
     `Mã nhân viên: ${f.code}`,
