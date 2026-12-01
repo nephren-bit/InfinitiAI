@@ -19,7 +19,8 @@
   var job = fresh();
 
   function fresh(keep) {
-    return { step: 'pick', items: [], dept: keep ? keep.dept : '', code: keep ? keep.code : '', sel: 0, sending: false };
+    // who: nhân viên của lượt khi file không ghi mã ('' chưa chọn, 'new' nhân viên mới, hoặc mã đã có); newCode: mã máy chủ cấp.
+    return { step: 'pick', items: [], dept: keep ? keep.dept : '', code: keep ? keep.code : '', sel: 0, sending: false, who: '', newCode: '', people: [] };
   }
 
   function options(list, selected) {
@@ -88,7 +89,7 @@
       return [
         '<span class="small">' + esc(it.file.name) + '</span>' + (it.result ? '<div class="small text-gray-500">' + it.result.pages.length + ' trang · tin cậy ' + it.extracted.confidence + '%</div>' : ''),
         it.error ? '' : '<select class="custom-select custom-select-sm" data-ftype="' + i + '" aria-label="Loại hồ sơ của ' + esc(it.file.name) + '"' + (old ? ' disabled' : '') + '>' + typeOptions(it.type) + '</select>',
-        esc(f.name || ''), esc(f.code || ''),
+        esc(f.name || ''), f.code ? esc(f.code) : job.who === 'new' && !it.error ? '<i class="small">Mã mới</i>' : '',
         '<div class="small">' + rowNote(it) + '</div>',
         (it.view ? '<button type="button" class="btn btn-sm ' + (i === job.sel ? 'btn-primary' : 'btn-outline-primary') + ' mr-1 my-1" data-view="' + i + '">Xem</button>' : '') +
           (old ? '' : '<button type="button" class="btn btn-sm btn-outline-danger my-1" data-drop="' + i + '">Bỏ</button>')
@@ -103,12 +104,31 @@
         '<div class="doc-view p-2"><div class="ocr-preview"><div class="ocr-stage"><img src="' + cur.view.url + '" alt="Xem trước ' + esc(cur.file.name) + '"></div></div></div></div></div>';
     })() : '';
     return '<div class="alert alert-' + (bad ? 'warning' : 'info') + ' small" id="batchInfo"><b>Đã đọc ' + items.length + ' file</b>' +
-        (job.batchCode ? ' · mã nhân viên chung <b>' + esc(job.batchCode) + '</b>' : '') + (job.batchName ? ' · ' + esc(job.batchName) : '') +
+        (job.batchCode ? ' · mã nhân viên chung <b>' + esc(job.batchCode) + '</b>' : job.who === 'new' ? ' · nhân viên mới, máy chủ cấp mã khi tải lên' : '') +
+        (job.batchName ? ' · ' + esc(job.batchName) : '') +
         ' · phòng ' + esc(job.dept) + '. ' + ready + ' file sẵn sàng tải lên' + (bad ? ', ' + bad + ' file lỗi sẽ bị bỏ qua' : '') + '.' +
         ' Mỗi file thành một hồ sơ "Chờ rà soát"; bạn rà soát form từng hồ sơ sau khi tải lên.</div>' +
+      whoBox() +
       UI.table(['File', 'Loại hồ sơ', 'Họ tên', 'Mã NV', 'Ghi chú', ''], rows, '') + preview +
       '<div class="text-right mt-2">' + UI.button('again', 'Chọn lại', 'secondary', 'redo') +
-        UI.button('send', job.sending ? 'Đang tải lên ' + job.sending + '…' : ready > 1 ? 'Tải lên ' + ready + ' hồ sơ' : 'Tải lên', 'success', 'upload', job.sending || !ready ? 'disabled' : '') + '</div>';
+        UI.button('send', job.sending === 'mã' ? 'Đang xin mã nhân viên…' : job.sending ? 'Đang tải lên ' + job.sending + '…' : ready > 1 ? 'Tải lên ' + ready + ' hồ sơ' : 'Tải lên', 'success', 'upload', job.sending || !ready ? 'disabled' : '') + '</div>';
+  }
+
+  // File không ghi mã và HR để trống: chọn nhân viên đã có cùng họ tên, hoặc nhân viên mới (156A, 157A).
+  function whoBox() {
+    if (job.codeFrom !== 'pick' || job.newCode) return '';
+    var n = job.people.length;
+    var hint = n === 1 ? 'Họ tên trùng một nhân viên đã có. Kiểm tra đúng người, nếu không thì chọn nhân viên mới.'
+      : n > 1 ? 'Có ' + n + ' nhân viên trùng họ tên, hãy chọn đúng người.'
+      : 'File không ghi mã nhân viên và không trùng ai: máy chủ cấp mã mới khi tải lên.';
+    return '<div class="form-group" id="whoBox"><label for="batchWho" class="small font-weight-bold mb-1">Nhân viên của lượt tải</label>' +
+      '<select class="custom-select custom-select-sm mw-100 w-auto d-block" id="batchWho">' +
+        (n > 1 && !job.who ? '<option value="">Chọn nhân viên…</option>' : '') +
+        job.people.map(function (p) {
+          return '<option value="' + esc(p.code) + '"' + (job.who === p.code ? ' selected' : '') + '>' + esc(p.code + ' · ' + p.name + ' · ' + p.dept) + '</option>';
+        }).join('') +
+        '<option value="new"' + (job.who === 'new' ? ' selected' : '') + '>Nhân viên mới (máy chủ cấp mã khi tải lên)</option></select>' +
+      '<small class="form-text">' + hint + '</small></div>';
   }
 
   /* ---------- Bước 4: kết quả lượt tải nhiều file ---------- */
@@ -235,6 +255,22 @@
     });
   }
 
+  // Những nhân viên đã có (trong tài khoản hoặc hồ sơ chưa hủy) trùng họ tên, mỗi mã một người.
+  function namesakes(name) {
+    // So không dấu, bỏ dấu câu: chữ đọc được hay dính dấu chấm, phẩy ("Nguyễn Văn A.").
+    function bare(v) { return C.plain(v).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+    var key = bare(name), found = {};
+    if (!key) return [];
+    s.contracts.forEach(function (k) {
+      var f = k.fields;
+      if (k.status !== 'cancelled' && /^NV-\d{4,}$/.test(f.code || '') && bare(f.name) === key) found[f.code] = { code: f.code, name: f.name, dept: f.dept };
+    });
+    s.accounts.forEach(function (u) {
+      if (u.code && !found[u.code] && bare(u.name) === key) found[u.code] = { code: u.code, name: u.name, dept: u.dept };
+    });
+    return Object.keys(found).sort().map(function (c) { return found[c]; });
+  }
+
   // Điền form từng file bằng quy tắc, rồi dùng chung mã nhân viên, họ tên cho cả lượt (149A).
   // Họ tên, mã ưu tiên lấy từ sơ yếu lý lịch, phiếu thông tin (nhân viên tự khai), sau đó tới các file còn lại.
   function fill() {
@@ -254,13 +290,29 @@
       });
       return Object.keys(count).sort(function (a, b) { return count[b] - count[a]; })[0] || '';
     }
-    var old = target();
-    job.batchCode = old ? '' : job.code || pick('code', function (v) { return /^NV-\d{4,}$/.test(v); });
+    var old = target(), fileCode = old ? '' : pick('code', function (v) { return /^NV-\d{4,}$/.test(v); });
     job.batchName = old ? '' : pick('name');
+    job.people = [];
+    if (old) { job.codeFrom = ''; job.batchCode = ''; }
+    else if (job.code) { job.codeFrom = 'typed'; job.batchCode = job.code; }
+    else if (fileCode) { job.codeFrom = 'file'; job.batchCode = fileCode; }
+    else {
+      // 156A, 157A: file không ghi mã, HR để trống. Trùng họ tên đúng một người thì gợi ý mã người đó;
+      // trùng nhiều người thì HR chọn; không trùng ai thì là nhân viên mới, máy chủ cấp mã khi tải lên.
+      job.codeFrom = 'pick';
+      job.people = namesakes(job.batchName);
+      var codes = job.people.map(function (p) { return p.code; });
+      if (job.who !== 'new' && codes.indexOf(job.who) < 0) job.who = codes.length === 1 ? codes[0] : codes.length ? '' : 'new';
+      job.batchCode = job.who === 'new' ? job.newCode : job.who;
+    }
     ok.forEach(function (it) {
       if (!it.type || old) return;
       var x = it.extracted, f = x.fields;
-      if (job.batchCode && f.code !== job.batchCode) {
+      if (job.codeFrom === 'pick') {
+        f.code = job.batchCode || '';
+        if (job.who === 'new') x.flags.code = 'Mã tự cấp, cần kiểm tra';
+        else if (job.who) x.flags.code = 'Theo nhân viên đã có cùng họ tên, cần kiểm tra';
+      } else if (job.batchCode && f.code !== job.batchCode) {
         if (f.code && job.code) x.notes.push('File ghi mã ' + f.code + ', đã đổi theo mã bạn nhập ' + job.code + '.');
         else if (f.code) x.notes.push('File ghi mã ' + f.code + ', khác mã chung của lượt ' + job.batchCode + '.');
         if (job.code || !f.code) {
@@ -333,8 +385,20 @@
     var untyped = job.items.filter(function (it) { return !it.error && !it.dup && !it.type; });
     if (untyped.length) return UI.toast('Chọn loại hồ sơ cho ' + untyped.map(function (it) { return it.file.name; }).join(', ') + ', hoặc bỏ file đó.', 'danger');
     if (!todo.length) return;
+    if (job.codeFrom === 'pick' && !job.who) return UI.toast('Chọn nhân viên của lượt tải: một người đã có hoặc nhân viên mới.', 'danger');
     var i = 0;
-    todo.reduce(function (chain, it) {
+    job.sending = 'mã';
+    redrawUpload();
+    // 159B: nhân viên mới thì xin máy chủ cấp mã một lần cho cả lượt, rồi điền lại form các file.
+    var code = job.codeFrom === 'pick' && job.who === 'new' && !job.newCode
+      ? Backend.nextCode().then(function (c) { job.newCode = c; fill(); })
+      : Promise.resolve();
+    code.catch(function (e) {
+      job.sending = false;
+      redrawUpload();
+      UI.toast('Máy chủ chưa cấp được mã nhân viên: ' + Backend.message(e), 'danger');
+      throw e;
+    }).then(function () { return todo.reduce(function (chain, it) {
       return chain.then(function () {
         job.sending = ++i + '/' + todo.length;
         redrawUpload();
@@ -349,7 +413,7 @@
       if (!sent.length) { job.step = 'check'; redrawUpload(); UI.toast('Chưa tải lên được file nào.', 'danger'); return; }
       job.step = 'done';
       app.refresh();
-    });
+    }); }).catch(function () { /* đã báo lỗi cấp mã ở trên */ });
   }
 
   app = UI.mount('contract', render);
@@ -367,6 +431,7 @@
       fill();
       redrawUpload();
     })
+    .on('change', '#batchWho', function () { job.who = this.value; fill(); redrawUpload(); })
     .on('click', '[data-view]', function () { job.sel = +$(this).data('view'); redrawUpload(); })
     .on('click', '[data-drop]', function () {
       var i = +$(this).data('drop'), it = job.items[i];

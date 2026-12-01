@@ -205,6 +205,11 @@
     return db.storage.from(bucket).upload(path, blob, { contentType: type, upsert: false }).then(function (r) { if (r.error) throw r.error; return path; });
   }
 
+  // 159B: máy chủ cấp mã nhân viên mới (NV-xxxx kế tiếp), hai HR cùng lúc không nhận trùng.
+  function nextCode() {
+    return db.rpc('next_employee_code').then(check);
+  }
+
   function account(email) {
     return db.from('accounts').select('*').ilike('email', email).maybeSingle().then(check);
   }
@@ -275,7 +280,7 @@
 
   window.Backend = {
     db: db, boot: boot, login: login, activate: activate, logout: logout, flush: flush, reload: load,
-    fileUrl: fileUrl, upload: upload, audit: audit, message: message, stamp: stamp, saveFile: saveBlob, lib: lib,
+    fileUrl: fileUrl, upload: upload, nextCode: nextCode, audit: audit, message: message, stamp: stamp, saveFile: saveBlob, lib: lib,
     me: function () { return me; },
     onFail: function (fn) { onFail = fn; }
   };

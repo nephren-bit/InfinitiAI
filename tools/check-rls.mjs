@@ -121,6 +121,22 @@ if (!READ_ONLY) {
   ok('GĐ không sửa được thời hạn lưu trữ', !!r.error || r.data.length === 0);
 }
 
+// Cấp mã nhân viên mới ở máy chủ (159B): chỉ HR, mỗi lần một mã mới, lớn hơn mọi mã đang có.
+{
+  const used = (await hr.from('records_v').select('data')).data.map(x => x.data.fields.code)
+    .concat((await hr.from('accounts').select('code')).data.map(x => x.code))
+    .map(c => Number((/^NV-(\d+)$/.exec(c || '') || [])[1]) || 0);
+  if (!READ_ONLY) {
+    const a = await hr.rpc('next_employee_code'), b = await hr.rpc('next_employee_code');
+    ok('HR được cấp mã nhân viên mới, hai lần hai mã khác nhau', !a.error && !b.error && /^NV-\d{4,}$/.test(a.data) && a.data !== b.data, `${a.data} ${b.data} ${a.error?.message || ''}`);
+    ok('Mã mới lớn hơn mọi mã đang có', Number(a.data?.slice(3)) > Math.max(...used), a.data);
+  }
+  for (const [who, c] of [['TP', tp], ['GĐ', gd], ['Admin', ad]]) {
+    r = await c.rpc('next_employee_code');
+    ok(`${who} không được cấp mã nhân viên`, !!r.error, r.error?.message);
+  }
+}
+
 // Tài khoản: Admin không tự cấp quyền.
 if (!READ_ONLY) {
 r = await ad.from('accounts').update({role: 'gd'}).eq('id', 'TK1').select();

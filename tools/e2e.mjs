@@ -2,6 +2,7 @@
 // node tools/e2e.mjs [http://127.0.0.1:8080/app/] [thư mục lưu ảnh chụp]
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import {launch, sleep} from './cdp.mjs';
 import {ROOT, CONFIG} from './supa.mjs';
 
@@ -213,6 +214,46 @@ try {
     await click('[data-act=read]');
     await wait("!!document.querySelector('[data-ftype]')", 180000);
     ok('Nhiều file: file trùng số văn bản bị báo lỗi, không cho tải', /đã có ở HS-/.test(await text('#uploadCard')) && await c.ev("document.querySelector('[data-act=send]').disabled"));
+  }
+
+  // Cấp mã nhân viên (156A–159B): CV không ghi mã, HR để trống ô mã.
+  {
+    const cvNoCode = async (name, no) => {
+      const f = path.join(os.tmpdir(), `cv-khong-ma-${no}.png`);
+      await c.setHtml(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><style>body{margin:0;background:#fff;font:22px 'Times New Roman',serif;padding:60px 80px;width:1100px}h1{text-align:center;font-size:30px}p{margin:0 0 14px}</style></head><body>
+        <h1>SƠ YẾU LÝ LỊCH</h1><p style="text-align:center">Số: ${no}/2026/SYLL</p>
+        <p>Họ và tên: ${name}</p><p>Ngày sinh: 14/07/1998</p><p>Điện thoại: 0936 214 587</p><p>Email: ungvien${no}@example.com</p>
+        <p>Phòng ban: Kinh doanh</p><p>Chức danh: Nhân viên kinh doanh</p><p>Ngày lập: 28/11/2026</p></body></html>`);
+      fs.writeFileSync(f, await c.shot());
+      return f;
+    };
+    const readOne = async file => {
+      await go('hop-dong.html');
+      await c.file('#contractFile', [file]);
+      await c.ev("(() => { $('#contractFile').trigger('change'); $('#cDept').val('Kinh doanh').trigger('change'); return 1 })()");
+      await click('[data-act=read]');
+      return wait("!!document.querySelector('[data-ftype]')", 180000);
+    };
+    const used = await state("s.contracts.map(k => k.fields.code).concat(s.accounts.map(u => u.code)).map(c => Number((/^NV-(\\d+)$/.exec(c || '') || [])[1]) || 0)");
+    const files = {chau: await cvNoCode('Hoàng Minh Châu', 901), nam: await cvNoCode('Ngô Hải Nam', 902), a: await cvNoCode('Nguyễn Văn A', 903)};
+
+    await readOne(files.chau);
+    ok('Cấp mã: người mới thì chọn sẵn "Nhân viên mới", bảng ghi Mã mới', (await c.ev("$('#batchWho').val()")) === 'new' && /Mã mới/.test(await text('#uploadCard')));
+    await click('[data-act=send]');
+    ok('Cấp mã: tải lên xong, sang màn rà soát', await wait("/chi-tiet-hop-dong/.test(location.pathname) && !!document.querySelector('#cf-code')", 30000));
+    const nid = await c.ev("new URLSearchParams(location.search).get('id')");
+    const nk = await state(`Contracts.find(s, '${nid}')`);
+    ok('Cấp mã: máy chủ cấp mã mới lớn hơn mọi mã đang có, ô mã tô vàng', nk && /^NV-\d{4,}$/.test(nk.fields.code) && Number(nk.fields.code.slice(3)) > Math.max(...used) && /tự cấp/.test(nk.flags.code || ''), nk && nk.fields.code + ' · ' + nk.flags.code);
+
+    await readOne(files.nam);
+    ok('Cấp mã: trùng họ tên đúng một người thì gợi ý mã người đó (NV-0039)', (await c.ev("$('#batchWho').val()")) === 'NV-0039' && /NV-0039/.test(await text('#uploadCard tbody')));
+
+    await readOne(files.a);
+    const opts = await c.ev("[...document.querySelectorAll('#batchWho option')].map(o => o.value).join(',')");
+    ok('Cấp mã: trùng họ tên nhiều người thì HR phải chọn', (await c.ev("$('#batchWho').val()")) === '' && /NV-0012/.test(opts) && /NV-0013/.test(opts), opts);
+    await click('[data-act=send]');
+    await sleep(600);
+    ok('Cấp mã: chưa chọn người thì không tải lên', !!(await c.ev("document.querySelector('#batchWho')")) && /hop-dong/.test(await c.ev('location.pathname')));
   }
 
   // Giấy tờ bắt buộc có bản sao CCCD (104A)

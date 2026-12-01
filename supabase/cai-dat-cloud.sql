@@ -262,6 +262,26 @@ create policy files_add on storage.objects for insert to authenticated with chec
 
 grant select on public.records_v to authenticated;
 
+-- ---------- Cấp mã nhân viên mới (156A–159B) ----------
+-- Máy chủ cấp mã NV-xxxx nối tiếp mã lớn nhất trong tài khoản và hồ sơ. Khóa theo giao dịch để hai HR tải lên
+-- cùng lúc không nhận trùng mã. Mã đã cấp mà không dùng thì bỏ trống, không cấp lại.
+create sequence if not exists public.employee_code_seq;
+
+create or replace function public.next_employee_code() returns text
+language plpgsql volatile security definer set search_path = public as $$
+declare m bigint; n bigint;
+begin
+  if public.my_role() is distinct from 'hr' then raise exception 'Chỉ HR được cấp mã nhân viên'; end if;
+  perform pg_advisory_xact_lock(hashtext('next_employee_code'));
+  select coalesce(max((substring(c from '^NV-(\d+)$'))::bigint), 0) into m
+    from (select code as c from public.accounts union all select code from public.records) x;
+  n := nextval('public.employee_code_seq');
+  if n <= m then n := m + 1; perform setval('public.employee_code_seq', n); end if;
+  return 'NV-' || lpad(n::text, 4, '0');
+end $$;
+revoke all on function public.next_employee_code() from public, anon;
+grant execute on function public.next_employee_code() to authenticated;
+
 -- Sinh tự động bởi tools/build-seed.mjs. Dữ liệu giả cho demo.
 -- Mật khẩu mọi tài khoản demo: Demo@2026
 begin;
