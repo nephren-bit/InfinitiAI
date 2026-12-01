@@ -60,6 +60,14 @@
 /* Xem trước bản che khi tải lên: ảnh + các dòng chữ bấm được để che thêm */
 .ocr-preview { max-height: 560px; overflow: auto; }
 .ocr-stage { position: relative; }
+/* 162C: xem trước cạnh bảng hàng chờ, vừa khít chiều cao màn hình; bấm để phóng to theo chiều rộng. */
+.preview-side { position: sticky; top: 1rem; }
+.doc-fit { background: #eaecf4; padding: .5rem; height: calc(100vh - 12rem); min-height: 420px; overflow: auto; cursor: zoom-in; border-radius: .35rem; }
+.doc-fit:focus { outline: 2px solid #4e73df; }
+.doc-fit .ocr-stage { height: 100%; }
+.doc-fit img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.doc-fit.zoom { cursor: zoom-out; }
+.doc-fit.zoom .ocr-stage, .doc-fit.zoom img { height: auto; }
 .ocr-preview img { display: block; width: 100%; height: auto; }
 .ocr-line { position: absolute; padding: 0; border: 1px dashed transparent; background: transparent; cursor: pointer; }
 .ocr-line:hover, .ocr-line:focus { border-color: #4e73df; background: rgba(78, 115, 223, .12); outline: none; }

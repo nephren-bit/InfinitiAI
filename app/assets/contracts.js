@@ -86,10 +86,11 @@
     var ready = items.filter(usable).length, bad = items.filter(function (it) { return it.error || it.dup; }).length;
     var rows = items.map(function (it, i) {
       var f = it.extracted ? it.extracted.fields : {};
+      // 162C: bảng gọn 4 cột để đặt cạnh khung xem trước.
       return [
-        '<span class="small">' + esc(it.file.name) + '</span>' + (it.result ? '<div class="small text-gray-500">' + it.result.pages.length + ' trang · tin cậy ' + it.extracted.confidence + '%</div>' : ''),
-        it.error ? '' : '<select class="custom-select custom-select-sm" data-ftype="' + i + '" aria-label="Loại hồ sơ của ' + esc(it.file.name) + '"' + (old ? ' disabled' : '') + '>' + typeOptions(it.type) + '</select>',
-        esc(f.name || ''), f.code ? esc(f.code) : job.who === 'new' && !it.error ? '<i class="small">Mã mới</i>' : '',
+        '<span class="small">' + esc(it.file.name) + '</span>' + (it.result ? '<div class="small text-gray-500 mb-1">' + it.result.pages.length + ' trang · tin cậy ' + it.extracted.confidence + '%</div>' : '') +
+          (it.error ? '' : '<select class="custom-select custom-select-sm" data-ftype="' + i + '" aria-label="Loại hồ sơ của ' + esc(it.file.name) + '"' + (old ? ' disabled' : '') + '>' + typeOptions(it.type) + '</select>'),
+        esc(f.name || '') + '<div class="small">' + (f.code ? esc(f.code) : job.who === 'new' && !it.error ? '<i>Mã mới</i>' : '') + '</div>',
         '<div class="small">' + rowNote(it) + '</div>',
         (it.view ? '<button type="button" class="btn btn-sm ' + (i === job.sel ? 'btn-primary' : 'btn-outline-primary') + ' mr-1 my-1" data-view="' + i + '">Xem</button>' : '') +
           (old ? '' : '<button type="button" class="btn btn-sm btn-outline-danger my-1" data-drop="' + i + '">Bỏ</button>')
@@ -97,21 +98,23 @@
     });
     var preview = cur && cur.view ? (function () {
       var restricted = cur.type && C.copyOf(cur.type).restricted;
-      return '<div class="row mt-3"><div class="col-lg-8"><h3 class="h6 font-weight-bold" id="copyTitle">' + esc(cur.file.name) + ' · ' +
-          (restricted ? esc(C.TYPES[cur.type]) + ' · chỉ HR và Giám đốc xem' : 'Bản lưu · HR, Trưởng phòng, Giám đốc xem') + '</h3><p class="small">' +
+      // 162C: khung xem trước bên phải bảng, vừa khít chiều cao màn hình; bấm ảnh để phóng to theo chiều rộng.
+      return '<div class="preview-side"><h3 class="h6 font-weight-bold mb-1" id="copyTitle">' + esc(cur.file.name) + ' · ' +
+          (restricted ? esc(C.TYPES[cur.type]) + ' · chỉ HR và Giám đốc xem' : 'Bản lưu · HR, Trưởng phòng, Giám đốc xem') + '</h3><p class="small mb-2">' +
           (restricted ? 'Trưởng phòng không thấy ảnh, chỉ thấy các ô không mật trên form. HR xác nhận form là lưu kho, không qua duyệt.' : 'Không che nội dung. File gốc vào kho khóa.') +
-          (cur.result.skipped ? ' File dài hơn 4 trang, chỉ đọc 4 trang đầu.' : '') + '</p>' +
-        '<div class="doc-view p-2"><div class="ocr-preview"><div class="ocr-stage"><img src="' + cur.view.url + '" alt="Xem trước ' + esc(cur.file.name) + '"></div></div></div></div></div>';
+          (cur.result.skipped ? ' File dài hơn 4 trang, chỉ đọc 4 trang đầu.' : '') + ' Bấm ảnh để phóng to hoặc thu lại.</p>' +
+        '<div class="doc-fit" id="previewBox" role="button" tabindex="0" aria-label="Phóng to hoặc thu nhỏ ảnh xem trước"><div class="ocr-stage"><img src="' + cur.view.url + '" alt="Xem trước ' + esc(cur.file.name) + '"></div></div></div>';
     })() : '';
     return '<div class="alert alert-' + (bad ? 'warning' : 'info') + ' small" id="batchInfo"><b>Đã đọc ' + items.length + ' file</b>' +
         (job.batchCode ? ' · mã nhân viên chung <b>' + esc(job.batchCode) + '</b>' : job.who === 'new' ? ' · nhân viên mới, máy chủ cấp mã khi tải lên' : '') +
         (job.batchName ? ' · ' + esc(job.batchName) : '') +
         ' · phòng ' + esc(job.dept) + '. ' + ready + ' file sẵn sàng tải lên' + (bad ? ', ' + bad + ' file lỗi sẽ bị bỏ qua' : '') + '.' +
         ' Mỗi file thành một hồ sơ "Chờ rà soát"; bạn rà soát form từng hồ sơ sau khi tải lên.</div>' +
-      whoBox() +
-      UI.table(['File', 'Loại hồ sơ', 'Họ tên', 'Mã NV', 'Ghi chú', ''], rows, '') + preview +
+      '<div class="row"><div class="col-lg-7 mb-3 mb-lg-0">' + whoBox() +
+      UI.table(['File, loại hồ sơ', 'Nhân viên', 'Ghi chú', ''], rows, '') +
       '<div class="text-right mt-2">' + UI.button('again', 'Chọn lại', 'secondary', 'redo') +
-        UI.button('send', job.sending === 'mã' ? 'Đang xin mã nhân viên…' : job.sending ? 'Đang tải lên ' + job.sending + '…' : ready > 1 ? 'Tải lên ' + ready + ' hồ sơ' : 'Tải lên', 'success', 'upload', job.sending || !ready ? 'disabled' : '') + '</div>';
+        UI.button('send', job.sending === 'mã' ? 'Đang xin mã nhân viên…' : job.sending ? 'Đang tải lên ' + job.sending + '…' : ready > 1 ? 'Tải lên ' + ready + ' hồ sơ' : 'Tải lên', 'success', 'upload', job.sending || !ready ? 'disabled' : '') + '</div>' +
+      '</div><div class="col-lg-5">' + preview + '</div></div>';
   }
 
   // File không ghi mã và HR để trống: chọn nhân viên đã có cùng họ tên, hoặc nhân viên mới (156A, 157A).
@@ -432,6 +435,11 @@
       redrawUpload();
     })
     .on('change', '#batchWho', function () { job.who = this.value; fill(); redrawUpload(); })
+    .on('click keydown', '#previewBox', function (e) {
+      if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      $(this).toggleClass('zoom');
+    })
     .on('click', '[data-view]', function () { job.sel = +$(this).data('view'); redrawUpload(); })
     .on('click', '[data-drop]', function () {
       var i = +$(this).data('drop'), it = job.items[i];
