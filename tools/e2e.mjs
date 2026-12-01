@@ -55,11 +55,14 @@ try {
   async function upload(file, type, dept, label) {
     await go('hop-dong.html');
     await c.file('#contractFile', [path.join(SAMPLE, file)]);
-    await c.ev(`(() => { $('#contractFile').trigger('change'); $('#cType').val('${type}').trigger('change'); $('#cDept').val('${dept}').trigger('change'); return 1 })()`);
+    await c.ev(`(() => { $('#contractFile').trigger('change'); $('#cDept').val('${dept}').trigger('change'); return 1 })()`);
     const t = Date.now();
     await click('[data-act=read]');
     const done = await wait("!!document.querySelector('#copyTitle')", 180000);
     ok(`${label}: đọc xong`, done, ((Date.now() - t) / 1000).toFixed(0) + ' giây');
+    // 150A: loại hồ sơ tự nhận từ tiêu đề file.
+    if (done) ok(`${label}: tự nhận đúng loại`, (await c.ev("$('[data-ftype=0]').val()")) === type, await c.ev("$('[data-ftype=0]').val()"));
+    if (done) await c.ev(`(() => { $('[data-ftype=0]').val('${type}').trigger('change'); return 1 })()`);
     return done;
   }
   function compare(label, f, ans) {
@@ -181,10 +184,42 @@ try {
     ok('HR: hồ sơ cá nhân có mức lương và tài khoản', /đồng\/tháng/.test(await text('#secretInfo')) && /\d{8,}/.test(await text('#secretInfo')));
   }
 
+  // Tải nhiều file một lúc (149A–155A): bộ hồ sơ của một nhân viên, tự nhận loại, dùng chung mã nhân viên.
+  {
+    await go('hop-dong.html');
+    const batch = ['sach/NV-0033-cv.pdf', 'sach/NV-0033-degree.pdf', 'scan/NV-0033-idcard.pdf'];
+    await c.file('#contractFile', batch.map(f => path.join(SAMPLE, f)));
+    await c.ev("(() => { $('#contractFile').trigger('change'); $('#cDept').val('Kế toán').trigger('change'); return 1 })()");
+    ok('Nhiều file: danh sách có 3 file', (await c.ev("document.querySelectorAll('#fileList li').length")) === 3);
+    const t = Date.now();
+    await click('[data-act=read]');
+    const read = await wait("document.querySelectorAll('[data-ftype]').length === 3", 300000);
+    ok('Nhiều file: đọc xong cả 3 file', read, ((Date.now() - t) / 1000).toFixed(0) + ' giây');
+    const types = await c.ev("[...document.querySelectorAll('[data-ftype]')].map(e => e.value).join(',')");
+    ok('Nhiều file: tự nhận đúng loại từng file', types === 'cv,degree,idcard', types);
+    ok('Nhiều file: mã nhân viên chung NV-0033', /NV-0033/.test(await text('#batchInfo')), await text('#batchInfo'));
+    await shot('06b-nhieu-file');
+    await click('[data-act=send]');
+    ok('Nhiều file: tải lên xong, có 3 hồ sơ để rà soát', await wait("document.querySelectorAll('[data-review]').length === 3", 90000), await text('#uploadCard'));
+    const ids = await c.ev("[...document.querySelectorAll('[data-review]')].map(a => new URL(a.href).searchParams.get('id'))");
+    const recs = await state(`${JSON.stringify(ids)}.map(id => Contracts.find(s, id))`);
+    ok('Nhiều file: cả 3 hồ sơ ở bước rà soát, cùng mã NV-0033', recs.length === 3 && recs.every(k => k && k.status === 'review' && k.fields.code === 'NV-0033'), recs.map(k => k && k.id + ':' + k.fields.type + ':' + k.fields.code).join(' '));
+    ok('Nhiều file: CCCD vào kho riêng', recs.some(k => k && k.fields.type === 'idcard' && k.files.cccd && !k.files.luu));
+
+    // 153A: tải lại file đã có thì báo trùng số văn bản, không tải lên.
+    await go('hop-dong.html');
+    await c.file('#contractFile', [path.join(SAMPLE, 'sach/NV-0033-cv.pdf')]);
+    await c.ev("(() => { $('#contractFile').trigger('change'); $('#cDept').val('Kế toán').trigger('change'); return 1 })()");
+    await click('[data-act=read]');
+    await wait("!!document.querySelector('[data-ftype]')", 180000);
+    ok('Nhiều file: file trùng số văn bản bị báo lỗi, không cho tải', /đã có ở HS-/.test(await text('#uploadCard')) && await c.ev("document.querySelector('[data-act=send]').disabled"));
+  }
+
   // Giấy tờ bắt buộc có bản sao CCCD (104A)
   await go('ho-so-nhan-vien.html?code=NV-0013');
   ok('Hồ sơ cá nhân báo thiếu bản sao CCCD', /Thiếu Bản sao CCCD/.test(await text('#warnings')));
   ok('Hồ sơ cá nhân báo thiếu phiếu thông tin', /Thiếu Phiếu thông tin nhân viên/.test(await text('#warnings')));
+  ok('Bằng cấp bắt buộc, giấy khám sức khỏe tạm không bắt buộc', /Bằng cấp|Đủ giấy tờ/.test(await text('#warnings')) && !/Thiếu Giấy khám sức khỏe/.test(await text('#warnings')));
   await go('ho-so-nhan-vien.html?code=NV-0012');
   ok('NV-0012 có bản sao CCCD, chức danh lấy từ hồ sơ công việc', !/Bản sao CCCD/.test(await text('#warnings')) && /Trưởng nhóm phát triển/.test(await text('[data-info=title]')));
 

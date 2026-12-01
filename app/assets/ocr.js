@@ -179,8 +179,15 @@
 
   function detectType(lines) {
     var head = lines.filter(function (l) { return l.page === 0; }).slice(0, 8);
+    // "Phụ lục hợp đồng lao động", "Quyết định chấm dứt hợp đồng lao động" cũng chứa "hợp đồng lao động":
+    // lấy tiêu đề khớp sớm nhất trên dòng, bằng nhau thì lấy tiêu đề dài hơn.
     for (var i = 0; i < head.length; i++) {
-      for (var t in TITLES) if (head[i].p.indexOf(TITLES[t]) >= 0) return t;
+      var best = '', at = Infinity;
+      for (var t in TITLES) {
+        var k = head[i].p.indexOf(TITLES[t]);
+        if (k >= 0 && (k < at || (k === at && TITLES[t].length > TITLES[best].length))) { best = t; at = k; }
+      }
+      if (best) return best;
     }
     return '';
   }
@@ -300,5 +307,8 @@
     });
   }
 
-  window.OCR = { read: read, extract: extract, render: render, findSkills: findSkills };
+  // Đoán loại hồ sơ từ tiêu đề trang đầu (tải nhiều file một lúc, 150A). Trả về '' nếu không nhận ra.
+  function detect(res) { return detectType(allLines(res)); }
+
+  window.OCR = { read: read, extract: extract, detect: detect, render: render, findSkills: findSkills };
 })(window);

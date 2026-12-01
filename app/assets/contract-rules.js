@@ -29,8 +29,8 @@
   var PAID = ['trial', 'labor', 'annex', 'decision'];
   // Loại không qua Trưởng phòng, Giám đốc: HR xác nhận là lưu kho (102B).
   var DIRECT = ['idcard', 'info'];
-  // Mỗi nhân viên cần đủ các nhóm này (66A, 104A, 111A).
-  var REQUIRED = [['contract', 'Hợp đồng thử việc hoặc lao động'], ['cv', 'Sơ yếu lý lịch, CV'], ['health', 'Giấy khám sức khỏe'],
+  // Mỗi nhân viên cần đủ các nhóm này (66A, 104A, 111A). Tạm bỏ giấy khám sức khỏe, thêm bằng cấp (01/12/2026).
+  var REQUIRED = [['contract', 'Hợp đồng thử việc hoặc lao động'], ['cv', 'Sơ yếu lý lịch, CV'], ['degree', 'Bằng cấp, chứng chỉ'],
     ['idcard', 'Bản sao CCCD'], ['info', 'Phiếu thông tin nhân viên']];
   // Bản xem trong app theo loại: [khóa trong files, kho file, tên bản, chỉ HR và Giám đốc xem].
   var COPY = {
