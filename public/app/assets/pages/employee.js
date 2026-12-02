@@ -144,7 +144,10 @@
     // Máy tính: cột trái giấy tờ, thông tin, kỹ năng; cột phải còn thiếu, gửi cập nhật, đã gửi. Điện thoại: một cột theo thứ tự đó.
     document.body.innerHTML = head + '<main class="container px-3 pb-4" style="max-width:1140px" id="main">' + bellBox + top +
       '<div class="row"><div class="col-lg-7">' + docs + me2 + skillCard + '</div>' +
-      '<div class="col-lg-5">' + missing + send + sent + '</div></div></main>';
+      '<div class="col-lg-5">' + missing + send + sent + '</div></div></main>' +
+      // Footer giống các trang nội bộ (layout.js).
+      '<footer class="sticky-footer bg-white" id="nvFooter"><div class="container my-auto"><div class="copyright text-center my-auto">' +
+        '<span>Hệ Thống Quản Lý &amp; Số Hóa Hồ Sơ Nhân Viên</span></div></div></footer>';
   }
 
   function load() {
