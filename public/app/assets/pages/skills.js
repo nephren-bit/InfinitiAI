@@ -1,38 +1,14 @@
 /* Màn Kỹ năng: tra cứu ai có kỹ năng gì (82A). Kỹ năng chỉ lấy từ hồ sơ CV, bằng cấp đã lưu kho (83A).
-   Trưởng phòng chỉ thấy nhân viên phòng mình (85A) vì máy chủ chỉ trả về hồ sơ được xem. */
+   Trưởng phòng chỉ thấy nhân viên phòng mình (85A) vì máy chủ chỉ trả về hồ sơ được xem.
+   Tìm theo bộ kỹ năng (196B–198B): chọn nhiều kỹ năng, ra người có ít nhất một, sắp theo số kỹ năng khớp. */
 (function ($) {
   'use strict';
 
   var esc = UI.esc, C = Contracts, q = new URLSearchParams(location.search);
-  var query = q.get('q') || '', group = '', s, app;
-
-  // Gom kỹ năng theo người: mã NV → { person, skills: { tên: [mã hồ sơ] } }
-  function people() {
-    var map = {};
-    s.contracts.forEach(function (k) {
-      if (k.status !== 'stored' || !(k.skills || []).length) return;
-      var code = k.fields.code;
-      if (!map[code]) {
-        var p = C.person(s, code);
-        if (!C.canViewPerson(s, p)) return;
-        map[code] = { p: p, skills: {} };
-      }
-      k.skills.forEach(function (n) { (map[code].skills[n] = map[code].skills[n] || []).push(k.id); });
-    });
-    return Object.keys(map).sort().map(function (c) { return map[c]; });
-  }
+  // chosen: các kỹ năng đã chọn; text: chữ đang gõ trong ô chọn. ?q=... trên đường dẫn thêm sẵn một kỹ năng.
+  var chosen = [], text = '', fromUrl = q.get('q') || '', group = '', s, app;
 
   function catalogByName() { var m = {}; (s.skills || []).forEach(function (x) { m[x.name] = x; }); return m; }
-
-  // Tên kỹ năng khớp từ khóa: theo tên, từ đồng nghĩa, không dấu.
-  function matching(text) {
-    var p = C.plain(text);
-    if (!p) return null;
-    var names = (s.skills || []).filter(function (x) {
-      return [x.name].concat(x.synonyms || []).some(function (t) { return C.plain(t).indexOf(p) >= 0; });
-    }).map(function (x) { return x.name; });
-    return names;
-  }
 
   function render(state) {
     s = state;
@@ -40,27 +16,31 @@
       $('#main').html(UI.denied('Admin kỹ thuật không được xem hồ sơ nhân viên.', 'tai-khoan.html'));
       return;
     }
-    var cat = catalogByName(), all = people(), names = matching(query);
+    if (fromUrl) { var n0 = SkillSearch.resolve(s, fromUrl); if (n0 && chosen.indexOf(n0) < 0) chosen.push(n0); fromUrl = ''; }
+    var cat = catalogByName(), all = SkillSearch.people(s);
     var groups = Object.keys((s.skills || []).reduce(function (m, x) { m[x.grp] = 1; return m; }, {})).sort();
 
-    var rows = all.map(function (r) {
-      var have = Object.keys(r.skills).filter(function (n) {
-        return (!names || names.indexOf(n) >= 0) && (!group || (cat[n] || { grp: 'Khác' }).grp === group);
-      });
-      return have.length ? { r: r, have: have } : null;
-    }).filter(Boolean);
+    // Có kỹ năng đã chọn: người có ít nhất một, sắp theo số khớp (196B, 198B). Chưa chọn: mọi người, lọc theo nhóm nếu có.
+    var rows = chosen.length ? SkillSearch.match(s, chosen).map(function (m) { return { r: m, have: m.have, total: m.total }; })
+      : all.map(function (r) {
+        var have = Object.keys(r.skills).filter(function (n) { return !group || (cat[n] || { grp: 'Khác' }).grp === group; });
+        return have.length ? { r: r, have: have } : null;
+      }).filter(Boolean);
+    var full = chosen.length ? rows.filter(function (x) { return x.have.length === x.total; }).length : 0;
 
-    var table = UI.table(['Nhân viên', 'Phòng ban', 'Kỹ năng', 'Nguồn'], rows.map(function (x) {
+    var heads = ['Nhân viên', 'Phòng ban'].concat(chosen.length ? ['Khớp'] : []).concat(['Kỹ năng', 'Nguồn']);
+    var table = UI.table(heads, rows.map(function (x) {
       var p = x.r.p;
       return [
         '<a href="' + C.profileUrl(p.code) + '">' + esc(p.name) + '</a><div class="small">' + esc(p.code) + '</div>',
-        esc(p.dept),
+        esc(p.dept)
+      ].concat(chosen.length ? ['<b data-match="' + x.have.length + '">' + x.have.length + '/' + x.total + '</b>'] : []).concat([
         x.have.map(function (n) { return '<span class="skill-chip">' + esc(n) + (cat[n] && cat[n].is_new ? ' <span class="badge badge-warning ml-1">Mới</span>' : '') + '</span>'; }).join(''),
         x.have.map(function (n) { return x.r.skills[n]; }).reduce(function (a, b) { return a.concat(b); }, [])
           .filter(function (v, i, a) { return a.indexOf(v) === i; })
           .map(function (id) { return '<a class="small d-inline-block mr-2" href="chi-tiet-hop-dong.html?id=' + id + '&amp;from=kho">' + id + '</a>'; }).join('')
-      ];
-    }), query || group ? 'Không có nhân viên nào có kỹ năng phù hợp.' : 'Chưa có kỹ năng nào trong hồ sơ đã lưu kho.');
+      ]);
+    }), chosen.length || group ? 'Không có nhân viên nào có kỹ năng phù hợp.' : 'Chưa có kỹ năng nào trong hồ sơ đã lưu kho.');
 
     var counts = {};
     all.forEach(function (r) { Object.keys(r.skills).forEach(function (n) { counts[n] = (counts[n] || 0) + 1; }); });
@@ -104,12 +84,13 @@
 
     $('#main').html(UI.head('Kỹ năng', '<span class="small">' + esc(s.role === 'tp' ? 'Phòng ' + Store.dept(s) : 'Toàn công ty') + '</span>') +
       UI.card('Tra cứu ai có kỹ năng gì',
-        '<div class="form-row"><div class="form-group col-md-7"><label for="skillQ">Kỹ năng</label>' +
-          '<input class="form-control" id="skillQ" list="skillNames" value="' + esc(query) + '" placeholder="Ví dụ: excel, tieng anh, SQL" autocomplete="off">' +
-          '<datalist id="skillNames">' + (s.skills || []).map(function (x) { return '<option value="' + esc(x.name) + '">'; }).join('') + '</datalist></div>' +
-        '<div class="form-group col-md-5"><label for="skillGrp">Nhóm</label><select class="custom-select" id="skillGrp"><option value="">Tất cả nhóm</option>' +
+        '<div class="form-row"><div class="form-group col-md-7"><label for="skillQ">Bộ kỹ năng cần tìm</label>' +
+          SkillSearch.picker(s, 'skillQ', chosen, text) + '</div>' +
+        '<div class="form-group col-md-5"><label for="skillGrp">Nhóm (khi chưa chọn kỹ năng)</label><select class="custom-select" id="skillGrp"' + (chosen.length ? ' disabled' : '') + '><option value="">Tất cả nhóm</option>' +
           groups.map(function (g) { return '<option' + (g === group ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') + '</select></div></div>' +
-        '<p class="small" id="skillCount">' + rows.length + ' nhân viên. Kỹ năng lấy từ CV, bằng cấp, chứng chỉ đã lưu kho; tìm cả theo tên gọi khác (ví dụ "TOEIC" ra Tiếng Anh).</p>' +
+        '<p class="small" id="skillCount">' + rows.length + ' nhân viên' +
+          (chosen.length ? ' có ít nhất một kỹ năng đã chọn, ' + full + ' người có đủ ' + chosen.length + '/' + chosen.length : '') +
+          '. Kỹ năng lấy từ CV, bằng cấp, chứng chỉ đã lưu kho; tìm cả theo tên gọi khác (ví dụ "TOEIC" ra Tiếng Anh).</p>' +
         '<div id="skillResult">' + table + '</div>') + matrix + mergeBox + catalog);
   }
 
@@ -117,16 +98,27 @@
   app.refresh();
 
   var timer;
+  function focusInput() { var el = document.getElementById('skillQ'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
+  function add(name) { if (name && chosen.indexOf(name) < 0) chosen.push(name); text = ''; app.refresh(); focusInput(); }
   $('#main')
     .on('input', '#skillQ', function () {
       var v = this.value;
       clearTimeout(timer);
-      timer = setTimeout(function () {
-        query = v;
-        app.refresh();
-        var el = document.getElementById('skillQ');
-        el.focus(); el.setSelectionRange(v.length, v.length);
-      }, 250);
+      timer = setTimeout(function () { text = v; app.refresh(); focusInput(); }, 250);
+    })
+    .on('keydown', '#skillQ', function (e) {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      clearTimeout(timer);
+      var name = SkillSearch.resolve(s, this.value);
+      if (!name) return UI.toast('Không có kỹ năng "' + this.value + '" trong danh mục.', 'warning');
+      add(name);
+    })
+    .on('click', '[data-skill-add]', function () { add(String($(this).data('skillAdd'))); })
+    .on('click', '[data-skill-rm]', function () {
+      var n = String($(this).data('skillRm'));
+      chosen = chosen.filter(function (x) { return x !== n; });
+      app.refresh();
     })
     .on('change', '#skillGrp', function () { group = this.value; app.refresh(); })
     .on('click', '#mergeBtn', function () {

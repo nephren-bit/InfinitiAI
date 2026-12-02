@@ -305,6 +305,33 @@ try {
   await go('ky-nang.html?q=tieng anh');
   ok('Tra kỹ năng không dấu ra người', await c.ev("document.querySelectorAll('#skillResult tbody tr td a').length > 0"), await text('#skillCount'));
   await shot('08-tra-ky-nang');
+
+  // Tìm theo bộ kỹ năng (196B–198B): gõ không dấu, Enter để thêm; ra người có ít nhất một kỹ năng, nhiều khớp đứng trước.
+  const addSkill = async (id, word) => {
+    await c.ev(`(() => { const el = document.getElementById('${id}'); el.value = ${JSON.stringify(word)}; el.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); return 1 })()`);
+    await sleep(500);
+  };
+  await go('ky-nang.html');
+  await addSkill('skillQ', 'excel');
+  await addSkill('skillQ', 'sql');
+  const chips = await c.ev("[...document.querySelectorAll('[data-skill-rm]')].map(b => b.dataset.skillRm).join(',')");
+  ok('Bộ kỹ năng: gõ không dấu rồi Enter thêm được 2 kỹ năng', chips === 'Excel,SQL', chips);
+  const marks = await c.ev("[...document.querySelectorAll('#skillResult [data-match]')].map(b => b.innerText)");
+  ok('Bộ kỹ năng: có cột khớp x/2, người khớp nhiều đứng trước', marks.length > 0 && marks.every(m => /^[12]\/2$/.test(m)) && marks.join(',') === [...marks].sort().reverse().join(','), marks.join(' '));
+  ok('Bộ kỹ năng: báo số người có đủ 2/2', /người có đủ 2\/2/.test(await text('#skillCount')), await text('#skillCount'));
+  await go('ky-nang.html');
+  await c.ev("(() => { const el = document.getElementById('skillQ'); el.value = 'toeic'; el.dispatchEvent(new Event('input', {bubbles: true})); return 1 })()");
+  await sleep(700);
+  ok('Bộ kỹ năng: gõ tên gọi khác (TOEIC) gợi ý Tiếng Anh', /Tiếng Anh/.test(await text('#skillQHints')), await text('#skillQHints'));
+
+  // Lọc kỹ năng trong Kho (199A, 200B): mọi hồ sơ của người khớp, ẩn ô tìm, bộ lọc khác và xuất Excel.
+  await go('kho-hop-dong.html');
+  await addSkill('storeSkill', 'excel');
+  ok('Kho: lọc kỹ năng ra người và toàn bộ hồ sơ của họ', /NV-0012/.test(await text('#store')) && (await c.ev("document.querySelectorAll('#store [data-match]').length")) > 0, await text('#crumbs'));
+  ok('Kho: đang lọc kỹ năng thì ẩn ô tìm, bộ lọc khác và xuất Excel', await c.ev("!document.querySelector('#filters') && !document.querySelector('#exportXlsx') && !document.querySelector('#storeSearch')"));
+  await c.ev("document.querySelector('[data-skill-rm]').click()");
+  await sleep(500);
+  ok('Kho: bỏ kỹ năng thì các bộ lọc và xuất Excel hiện lại', await c.ev("!!document.querySelector('#filters') && !!document.querySelector('#exportXlsx')"));
   await go('ho-so-nhan-vien.html?code=NV-0012');
   ok('Hồ sơ cá nhân có kỹ năng', /Excel|SQL|JavaScript|Python|Git|React|Docker|Tiếng Anh/.test(await text('#profileSkills')));
   await go('kho-hop-dong.html');

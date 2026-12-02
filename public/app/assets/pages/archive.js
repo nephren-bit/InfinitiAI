@@ -1,6 +1,8 @@
 /* Màn Kho hồ sơ: một file hiện ở cả ba kiểu thư mục, không nhân bản. Chỉ xem (58A).
    Lọc kết hợp (117A), xuất Excel danh sách đang xem, không có cột mật (115A), tải zip toàn bộ hồ sơ một người cho HR, Giám đốc (116B).
-   Người đã nghỉ việc chuyển sang mục riêng (118A); hồ sơ quá thời hạn lưu HR đặt thì chỉ cảnh báo, không xóa (119A). */
+   Người đã nghỉ việc chuyển sang mục riêng (118A); hồ sơ quá thời hạn lưu HR đặt thì chỉ cảnh báo, không xóa (119A).
+   Lọc theo kỹ năng (199A, 200B): chọn nhiều kỹ năng, hiện mọi hồ sơ đã lưu kho của người có ít nhất một kỹ năng;
+   khi đang lọc kỹ năng thì ô tìm, các bộ lọc khác và nút xuất Excel tạm ẩn. */
 (function ($) {
   'use strict';
 
@@ -15,6 +17,8 @@
   var ZIP_SRI = 'sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG';
   // Bộ lọc kết hợp (117A).
   var flt = { dept: '', type: '', status: '', from: '', to: '' };
+  // Lọc theo kỹ năng: các kỹ năng đã chọn và chữ đang gõ.
+  var skillPick = [], skillText = '';
   var STATUS = ['Hiệu lực', 'Sắp hết hạn', 'Hết hạn', 'Chưa hiệu lực', 'Lưu trữ', 'Đã chấm dứt'];
 
   var VIEWS = { dept: ['Theo phòng ban', 'building'], type: ['Theo loại hồ sơ', 'file-alt'], person: ['Theo người', 'user'] };
@@ -134,8 +138,27 @@
   }
 
   // Các hồ sơ đang hiện trên màn: dùng cho xuất Excel và đếm số hồ sơ.
+  // Người khớp bộ kỹ năng (ít nhất một kỹ năng, nhiều khớp trước) và mọi hồ sơ đã lưu kho của họ.
+  function skillHits() {
+    var matches = SkillSearch.match(s, skillPick), codes = matches.map(function (m) { return m.p.code; });
+    return { matches: matches, found: pools().all.filter(function (k) { return codes.indexOf(k.fields.code) >= 0; }) };
+  }
+
+  function skillView() {
+    var hit = skillHits();
+    if (!hit.matches.length) return '<p class="mb-0" id="skillNone">Không có nhân viên nào có kỹ năng đã chọn.</p>';
+    return '<h6 class="font-weight-bold text-gray-800">' + hit.matches.length + ' người</h6>' +
+      UI.table(['Nhân viên', 'Phòng ban', 'Khớp', 'Kỹ năng khớp'], hit.matches.map(function (m) {
+        return ['<a href="' + esc(url('person', m.p.code)) + '">' + esc(m.p.name) + '</a><div class="small">' + esc(m.p.code) + '</div>', esc(m.p.dept),
+          '<b data-match="' + m.have.length + '">' + m.have.length + '/' + m.total + '</b>',
+          m.have.map(function (n) { return '<span class="skill-chip">' + esc(n) + '</span>'; }).join('')];
+      }), '') +
+      '<h6 class="font-weight-bold text-gray-800 mt-3">' + hit.found.length + ' hồ sơ của những người này</h6>' + table(hit.found);
+  }
+
   function current() {
     var p = pools();
+    if (skillPick.length) return skillHits().found;
     if (term) return searchHits(p.all).found;
     if (soonOnly) return p.active.filter(C.soon);
     if (monthOnly) return p.all.filter(function (k) { return C.thisMonth(k.storedAt); });
@@ -194,6 +217,7 @@
   }
 
   function crumbs() {
+    if (skillPick.length) return 'Lọc theo kỹ năng: ' + skillPick.map(esc).join(', ');
     if (term) return 'Kết quả tìm kiếm';
     var home = '<a href="' + esc(url(by)) + '">Kho hồ sơ</a> / ';
     if (soonOnly) return home + 'Sắp hết hạn trong 30 ngày';
@@ -216,7 +240,7 @@
     var list = current();
     $('#crumbs').html(crumbs() + ' <span class="text-gray-600 font-weight-normal">· <span id="storeCount">' + list.length + '</span> hồ sơ</span>');
     var p = pools();
-    $('#store').html(term ? search() : soonOnly ? table(p.active.filter(C.soon))
+    $('#store').html(skillPick.length ? skillView() : term ? search() : soonOnly ? table(p.active.filter(C.soon))
       : monthOnly ? table(list)
       : leftOnly ? (list.length ? people(list, function (code) { return url('person', code); }) : '<p class="mb-0">Chưa có nhân viên nghỉ việc.</p>')
       : dueOnly ? retention() + (list.length ? table(list, dueList()) : '<p class="mb-0" id="noDue">Chưa có hồ sơ đến hạn tiêu hủy.</p>')
@@ -234,7 +258,11 @@
     var sel = function (key, list, empty, label) {
       return '<div class="col-sm-6 col-lg mb-2"><select class="custom-select custom-select-sm" data-flt="' + key + '" aria-label="' + label + '">' + options(list, flt[key], empty) + '</select></div>';
     };
-    return '<div class="form-row align-items-center" id="filters">' +
+    var skill = '<div class="mb-2" id="skillFilter"><label class="small font-weight-bold mb-1" for="storeSkill">Lọc theo kỹ năng</label>' +
+      SkillSearch.picker(s, 'storeSkill', skillPick, skillText) +
+      (skillPick.length ? '<div class="small text-gray-600 mt-1">Hiện mọi hồ sơ của người có ít nhất một kỹ năng đã chọn. Ô tìm, các bộ lọc khác và xuất Excel tạm ẩn khi đang lọc kỹ năng.</div>' : '') + '</div>';
+    if (skillPick.length) return skill;
+    return skill + '<div class="form-row align-items-center" id="filters">' +
       sel('dept', depts.map(function (d) { return [d, d]; }), 'Mọi phòng ban', 'Lọc phòng ban') +
       sel('type', Object.keys(C.TYPES).map(function (t) { return [t, C.TYPES[t]]; }), 'Mọi loại hồ sơ', 'Lọc loại hồ sơ') +
       sel('status', STATUS.map(function (x) { return [x, x]; }), 'Mọi tình trạng', 'Lọc tình trạng') +
@@ -258,8 +286,8 @@
     };
     $('#main').html(
       UI.head('Kho hồ sơ', '<span class="small">' + (s.role === 'tp' ? 'Phòng ' + esc(Store.dept(s)) : 'Toàn công ty') + ' · chỉ xem</span>') +
-      '<div class="input-group mb-2"><div class="input-group-prepend"><span class="input-group-text bg-white">' + UI.icon('search') + '</span></div>' +
-        '<input class="form-control" id="storeSearch" type="search" aria-label="Tìm trong kho" placeholder="Tìm tên, mã NV, số văn bản hoặc loại hồ sơ (không cần dấu)" value="' + esc(term) + '"></div>' +
+      (skillPick.length ? '' : '<div class="input-group mb-2"><div class="input-group-prepend"><span class="input-group-text bg-white">' + UI.icon('search') + '</span></div>' +
+        '<input class="form-control" id="storeSearch" type="search" aria-label="Tìm trong kho" placeholder="Tìm tên, mã NV, số văn bản hoặc loại hồ sơ (không cần dấu)" value="' + esc(term) + '"></div>') +
       filterBar() +
       '<ul class="nav nav-pills mb-3" id="storeViews">' + Object.keys(VIEWS).map(function (v) {
         return pill(url(v), v === by && plain, VIEWS[v][1], VIEWS[v][0]);
@@ -269,7 +297,7 @@
         (canBulk() ? pill('kho-hop-dong.html?due=1', dueOnly, 'calendar-times', 'Đến hạn tiêu hủy (' + Object.keys(dueList()).length + ')', 'dueTab') : '') + '</ul>' +
       '<div class="card shadow mb-4"><div class="card-header py-3 d-flex flex-wrap justify-content-between align-items-center">' +
         '<h6 class="m-0 font-weight-bold text-primary text-break" id="crumbs"></h6>' +
-        '<button type="button" class="btn btn-sm btn-outline-success" id="exportXlsx">' + UI.icon('file-excel', 'mr-1') + 'Xuất Excel</button></div>' +
+        (skillPick.length ? '' : '<button type="button" class="btn btn-sm btn-outline-success" id="exportXlsx">' + UI.icon('file-excel', 'mr-1') + 'Xuất Excel</button>') + '</div>' +
         '<div class="card-body" id="store"></div></div>' +
       UI.modal('disposeModal', 'Đề xuất tiêu hủy hồ sơ quá hạn',
         '<p class="small mb-2" id="disposeWho"></p>' +
@@ -336,8 +364,29 @@
 
   app = UI.mount('archive', render);
   app.refresh();
-  var disposeTarget = '';
+  var disposeTarget = '', skillTimer;
+  function focusSkill() { var el = document.getElementById('storeSkill'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
+  function addSkill(name) { if (name && skillPick.indexOf(name) < 0) skillPick.push(name); skillText = ''; app.refresh(); focusSkill(); }
   $('#main')
+    .on('input', '#storeSkill', function () {
+      var v = this.value;
+      clearTimeout(skillTimer);
+      skillTimer = setTimeout(function () { skillText = v; app.refresh(); focusSkill(); }, 250);
+    })
+    .on('keydown', '#storeSkill', function (e) {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      clearTimeout(skillTimer);
+      var name = SkillSearch.resolve(s, this.value);
+      if (!name) return UI.toast('Không có kỹ năng "' + this.value + '" trong danh mục.', 'warning');
+      addSkill(name);
+    })
+    .on('click', '[data-skill-add]', function () { addSkill(String($(this).data('skillAdd'))); })
+    .on('click', '[data-skill-rm]', function () {
+      var n = String($(this).data('skillRm'));
+      skillPick = skillPick.filter(function (x) { return x !== n; });
+      app.refresh();
+    })
     .on('input', '#storeSearch', function () { term = this.value.trim(); draw(); })
     .on('change', '[data-flt]', function () { flt[$(this).data('flt')] = this.value; app.refresh(); })
     .on('click', '#clearFilters', function () { flt = { dept: '', type: '', status: '', from: '', to: '' }; app.refresh(); })

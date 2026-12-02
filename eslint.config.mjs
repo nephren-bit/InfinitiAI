@@ -22,6 +22,7 @@ export default [
         jQuery: 'readonly',
         $: 'readonly',
         Contracts: 'readonly',
+        SkillSearch: 'readonly',
         Store: 'readonly',
         Backend: 'readonly',
         UI: 'readonly',
@@ -56,6 +57,7 @@ export default [
         URLSearchParams: 'readonly',
         Store: 'readonly',
         Contracts: 'readonly',
+        SkillSearch: 'readonly',
         Backend: 'readonly',
         $: 'readonly'
       }
