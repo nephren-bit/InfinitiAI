@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>Sơ đồ luồng duyệt hồ sơ · InfinitiAI</title>
+    <link rel="icon" href="data:,">
+    <link href="../vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css?family=Nunito:400,600,700,800&amp;subset=vietnamese&amp;display=swap" rel="stylesheet">
+    <link href="../css/sb-admin-2.min.css" rel="stylesheet">
+    <link href="assets/app.css" rel="stylesheet">
+</head>
+
+<body class="bg-light">
+    <main class="container py-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between mb-3">
+            <div>
+                <h1 class="h3 font-weight-bold text-gray-800 mb-1">Sơ đồ luồng duyệt hồ sơ nhân viên</h1>
+                <p class="small text-gray-600 mb-0">
+                    Hệ thống <strong>không bỏ</strong> bước duyệt của Trưởng phòng &amp; Giám đốc — chỉ tách riêng 2 loại giấy tờ cá nhân lưu thẳng.
+                </p>
+            </div>
+            <a class="btn btn-sm btn-primary mt-2 mt-sm-0" href="dang-nhap.html">
+                <i class="fas fa-sign-in-alt mr-1" aria-hidden="true"></i>Mở trang đăng nhập
+            </a>
+        </div>
+
+        <!-- Chọn thử loại giấy tờ -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-body py-3">
+                <div class="form-row align-items-center">
+                    <div class="col-md-5 mb-2 mb-md-0">
+                        <label for="docPick" class="small font-weight-bold text-gray-700 mb-1">Thử chọn 1 loại giấy tờ để xem luồng đi:</label>
+                        <select id="docPick" class="custom-select custom-select-sm">
+                            <option value="main">Hợp đồng lao động / Hợp đồng thử việc</option>
+                            <option value="main">Phụ lục hợp đồng / Quyết định nhân sự / Thỏa thuận bảo mật</option>
+                            <option value="main">Sơ yếu lý lịch (CV) / Bằng cấp / Giấy khám sức khỏe</option>
+                            <option value="main">Quyết định chấm dứt hợp đồng (nghỉ việc)</option>
+                            <option value="tp">Hồ sơ của chính Trưởng phòng</option>
+                            <option value="direct">Bản sao CCCD (trường hợp đang hỏi)</option>
+                            <option value="direct">Phiếu thông tin nhân viên</option>
+                        </select>
+                    </div>
+                    <div class="col-md-7">
+                        <div id="pickResult" class="alert alert-info small mb-0"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Luồng 1: Luồng chính -->
+        <div id="lane-main" class="card shadow mb-4 border-left-primary">
+            <div class="card-header py-3 d-flex flex-wrap justify-content-between align-items-center bg-white">
+                <div>
+                    <span class="badge badge-primary mr-2">Luồng chính · 9 loại hồ sơ</span>
+                    <span class="font-weight-bold text-gray-800">Hợp đồng, Phụ lục, CV, Bằng cấp, Giấy khám, Quyết định...</span>
+                </div>
+                <span class="badge badge-success mt-1 mt-sm-0">Đi đủ cả 4 bước</span>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3 mb-2 mb-md-0">
+                        <div class="border rounded p-3 h-100 bg-light">
+                            <div class="small font-weight-bold text-primary">Bước 1 · HR</div>
+                            <div class="font-weight-bold text-gray-800 mt-1">Tải file &amp; Rà soát</div>
+                            <div class="small text-gray-600 mt-1">Máy đọc chữ (OCR), HR kiểm tra lại rồi bấm Xác nhận.</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-2 mb-md-0">
+                        <div class="border rounded p-3 h-100 bg-light">
+                            <div class="small font-weight-bold text-primary">Bước 2 · Trưởng phòng</div>
+                            <div class="font-weight-bold text-gray-800 mt-1">Xác nhận / Trả lại</div>
+                            <div class="small text-gray-600 mt-1">Trưởng phòng đúng phòng ban kiểm tra và xác nhận.</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-2 mb-md-0">
+                        <div class="border rounded p-3 h-100 bg-light">
+                            <div class="small font-weight-bold text-primary">Bước 3 · Giám đốc</div>
+                            <div class="font-weight-bold text-gray-800 mt-1">Duyệt cuối / Trả lại</div>
+                            <div class="small text-gray-600 mt-1">Giám đốc bấm "Đồng ý, lưu kho" hoặc trả lại HR sửa.</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="border rounded p-3 h-100 bg-light">
+                            <div class="small font-weight-bold text-success">Bước 4 · Lưu kho</div>
+                            <div class="font-weight-bold text-gray-800 mt-1">Khóa chỉnh sửa</div>
+                            <div class="small text-gray-600 mt-1">Chính thức lưu kho, HR / Trưởng phòng / Giám đốc chỉ xem.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Luồng 2: Hồ sơ của Trưởng phòng -->
+        <div id="lane-tp" class="card shadow mb-4 border-left-info">
+            <div class="card-header py-3 d-flex flex-wrap justify-content-between align-items-center bg-white">
+                <div>
+                    <span class="badge badge-info mr-2">Chống tự duyệt</span>
+                    <span class="font-weight-bold text-gray-800">Hồ sơ của chính Trưởng phòng</span>
+                </div>
+                <span class="small text-gray-600">Bỏ qua bước 2 để Trưởng phòng không tự duyệt mình</span>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3 mb-2 mb-md-0">
+                        <div class="border rounded p-3 h-100 bg-light">
+                            <div class="small font-weight-bold text-primary">Bước 1 · HR</div>
+                            <div class="font-weight-bold text-gray-800 mt-1">Rà soát &amp; Gửi</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-2 mb-md-0">
+                        <div class="border rounded p-3 h-100 bg-white text-muted">
+                            <div class="small font-weight-bold">Bước 2 · Trưởng phòng</div>
+                            <div class="font-weight-bold mt-1">Bỏ qua (tránh tự duyệt)</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-2 mb-md-0">
+                        <div class="border rounded p-3 h-100 bg-light">
+                            <div class="small font-weight-bold text-primary">Bước 3 · Giám đốc</div>
+                            <div class="font-weight-bold text-gray-800 mt-1">Duyệt trực tiếp</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="border rounded p-3 h-100 bg-light">
+                            <div class="small font-weight-bold text-success">Bước 4 · Lưu kho</div>
+                            <div class="font-weight-bold text-gray-800 mt-1">Khóa chỉnh sửa</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Luồng 3: Giấy tờ cá nhân lưu thẳng -->
+        <div id="lane-direct" class="card shadow mb-4 border-left-warning">
+            <div class="card-header py-3 d-flex flex-wrap justify-content-between align-items-center bg-white">
+                <div>
+                    <span class="badge badge-warning mr-2">Chỉ 2 loại giấy tờ cá nhân</span>
+                    <span class="font-weight-bold text-gray-800">Bản sao CCCD &amp; Phiếu thông tin nhân viên</span>
+                </div>
+                <span class="small font-weight-bold text-warning">HR xác nhận → Lưu kho thẳng</span>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3 mb-2 mb-md-0">
+                        <div class="border rounded p-3 h-100 bg-light">
+                            <div class="small font-weight-bold text-primary">Bước 1 · HR</div>
+                            <div class="font-weight-bold text-gray-800 mt-1">Kiểm tra &amp; Lưu kho</div>
+                            <div class="small text-gray-600 mt-1">Đối chiếu ảnh chụp CCCD / Phiếu thông tin rồi xác nhận.</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-2 mb-md-0">
+                        <div class="border rounded p-3 h-100 bg-white text-muted">
+                            <div class="small font-weight-bold">Bước 2 · Trưởng phòng</div>
+                            <div class="font-weight-bold mt-1">Bỏ qua</div>
+                            <div class="small mt-1">Trưởng phòng không xem được ảnh CCCD &amp; tài khoản/lương.</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-2 mb-md-0">
+                        <div class="border rounded p-3 h-100 bg-white text-muted">
+                            <div class="small font-weight-bold">Bước 3 · Giám đốc</div>
+                            <div class="font-weight-bold mt-1">Bỏ qua</div>
+                            <div class="small mt-1">Giấy tờ tùy thân cá nhân không cần Giám đốc duyệt từng tờ.</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="border rounded p-3 h-100 bg-light">
+                            <div class="small font-weight-bold text-success">Bước 4 · Lưu kho</div>
+                            <div class="font-weight-bold text-gray-800 mt-1">Kho mật (chỉ HR &amp; GĐ)</div>
+                            <div class="small text-gray-600 mt-1">Ảnh cất ở kho hạn chế quyền xem.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="assets/pages/workflow-diagram.js"></script>
+</body>
+
+</html>
