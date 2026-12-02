@@ -31,6 +31,7 @@ Chạy thêm trong SQL Editor, theo thứ tự (chạy lại nhiều lần khôn
 5. `supabase/patches/cap-nhat-cap-ma-nhan-vien.sql`: hàm `next_employee_code()` cấp mã nhân viên kế tiếp ở máy chủ.
 6. `supabase/patches/cap-nhat-bao-mat-dong-thoi.sql`: cấp mã `HS-xxxx`/`TK` trên server, unique số văn bản, optimistic locking (`_rev`), khóa `audit_stamp` + trigger ghi nhật ký tự động, dọn file Storage mồ côi.
 7. `supabase/patches/cap-nhat-hieu-nang-ky-nang.sql`: phân trang `records_page()`, `dashboard_summary()`, `merge_skills()`, quy trình đề xuất/duyệt tiêu hủy hồ sơ quá hạn.
+8. `supabase/patches/cap-nhat-trang-nhan-vien.sql`: vai trò nhân viên `nv`, hàm `invite_employee()`, `my_profile()`, bảng `submissions`, kho file chờ xử lý `ban-cho`. Phải chạy trước khi deploy bản có trang nhân viên.
 
 Sau đó chạy `npm run seed:upload` để tải ảnh của các hồ sơ mẫu mới (file đã có thì bỏ qua).
 

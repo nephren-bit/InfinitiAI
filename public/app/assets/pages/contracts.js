@@ -188,10 +188,65 @@
             esc(k.fields.name) + '<div class="small">' + (esc(k.fields.code) || 'Chưa có mã') + '</div>',
             esc(k.fields.dept), UI.contractBadge(k.status),
             '<a class="btn btn-sm btn-outline-primary" href="chi-tiet-hop-dong.html?id=' + k.id + '">Mở</a>'];
-        }), 'Không có hồ sơ phù hợp.'))));
+        }), 'Không có hồ sơ phù hợp.'))) +
+      (s.role === 'hr' && !replaceId ? sentByEmployees() : ''));
   }
 
   function redrawUpload() { $('#uploadCard').replaceWith(uploadCard()); }
+
+  /* ---------- Giấy tờ nhân viên gửi cập nhật (190A, 192A, 187A) ---------- */
+
+  function sentByEmployees() {
+    var subs = (s.submissions || []).filter(function (x) { return x.status === 'submitted'; });
+    if (!subs.length) return '';
+    var groups = {};
+    subs.forEach(function (x) { var g = x.code + '|' + x.batch; (groups[g] = groups[g] || []).push(x); });
+    var body = Object.keys(groups).map(function (g) {
+      var list = groups[g], code = list[0].code, p = C.person(s, code);
+      return '<div class="border rounded p-2 mb-2" data-subgroup="' + esc(g) + '"><div class="d-flex flex-wrap justify-content-between align-items-center">' +
+        '<div><b class="text-gray-800">' + esc(p ? p.name : code) + '</b> <span class="small">' + esc(code) + (p ? ' · ' + esc(p.dept) : '') + '</span>' +
+          '<div class="small text-gray-600">' + list.length + ' file · gửi ' + esc(UI.dateTime(list[0].created_at)) + '</div></div>' +
+        '<button type="button" class="btn btn-sm btn-primary my-1" data-subbatch="' + esc(g) + '">' + UI.icon('search', 'mr-1') + 'Nạp vào lượt đọc</button></div>' +
+        list.map(function (x) {
+          return '<div class="d-flex justify-content-between align-items-center small border-top pt-1 mt-1"><span class="text-break">' + esc(C.TYPES[x.type]) + ' · ' + esc(x.file_name) + '</span>' +
+            '<button type="button" class="btn btn-link btn-sm text-danger p-0 ml-2" data-subret="' + x.id + '">Trả lại</button></div>';
+        }).join('') + '</div>';
+    }).join('');
+    return UI.card('Nhân viên gửi cập nhật · ' + subs.length + ' file',
+      '<p class="small">Nạp cả lượt vào ô tải hồ sơ ở trên để đọc chữ và rà soát như file HR tải. "Trả lại" gửi lý do cho nhân viên để họ nộp lại.</p><div id="subInbox">' + body + '</div>') +
+      UI.modal('subReturn', 'Trả lại cho nhân viên',
+        '<div class="form-group mb-0"><label for="subNote">Lý do, nhân viên sẽ thấy *</label><textarea class="form-control" id="subNote" rows="2" placeholder="Ví dụ: Ảnh mờ, chụp lại rõ cả bốn góc"></textarea></div>',
+        '<button type="button" class="btn btn-sm btn-danger" id="subReturnOk">Trả lại</button>');
+  }
+
+  var subTarget = 0;
+  function loadBatch(key) {
+    var list = (s.submissions || []).filter(function (x) { return x.status === 'submitted' && x.code + '|' + x.batch === key; });
+    if (!list.length) return;
+    if (job.step !== 'pick' || job.items.length) {
+      job.items.forEach(function (it) { if (it.view) URL.revokeObjectURL(it.view.url); });
+    }
+    var p = C.person(s, list[0].code);
+    job = fresh();
+    job.code = list[0].code;
+    job.dept = p ? p.dept : '';
+    job.step = 'reading'; job.text = 'Đang tải file nhân viên gửi…'; job.pct = 0;
+    redrawUpload();
+    list.reduce(function (chain, x) {
+      return chain.then(function () { return Backend.submissionFile(x); }).then(function (f) {
+        job.items.push({ file: f, type: '', preType: x.type, submissionId: x.id });
+      });
+    }, Promise.resolve()).then(function () {
+      job.step = 'pick';
+      redrawUpload();
+      document.getElementById('uploadCard').scrollIntoView({ behavior: 'smooth' });
+      UI.toast('Đã nạp ' + list.length + ' file của ' + (p ? p.name : list[0].code) + '. Kiểm tra phòng ban rồi bấm Đọc.');
+    }).catch(function (e) {
+      job = fresh();
+      redrawUpload();
+      UI.toast('Không tải được file nhân viên gửi: ' + Backend.message(e), 'danger');
+    });
+  }
 
   /* ---------- Chọn file ---------- */
 
@@ -241,7 +296,7 @@
         return OCR.read(it.file, function (text, pct) { progress(label + text, Math.round((i * 100 + pct) / n)); })
           .then(function (result) {
             it.result = result;
-            it.type = old ? old.fields.type : OCR.detect(result);
+            it.type = old ? old.fields.type : it.preType || OCR.detect(result);
             return makeView(it);
           })
           .catch(function (e) { it.error = 'Không đọc được file: ' + Backend.message(e); });
@@ -419,7 +474,14 @@
         job.sending = ++i + '/' + todo.length;
         redrawUpload();
         // 153A: file lỗi thì ghi lại lý do, vẫn tải tiếp các file còn lại.
-        return sendOne(it).then(function (id) { it.sent = true; it.id = id; }, function (e) { it.error = 'Tải lên chưa xong: ' + Backend.message(e); });
+        return sendOne(it).then(function (id) {
+          it.sent = true; it.id = id;
+          if (it.submissionId) {
+            return Backend.updateSubmission(it.submissionId, { status: 'processing', record_id: id }).catch(function (e) {
+              UI.toast('Đã tạo ' + id + ' nhưng chưa cập nhật được mục nhân viên gửi: ' + Backend.message(e), 'warning');
+            });
+          }
+        }, function (e) { it.error = 'Tải lên chưa xong: ' + Backend.message(e); });
       });
     }, Promise.resolve()).then(function () {
       job.sending = false;
@@ -466,6 +528,17 @@
     .on('dragover', '#drop', function (e) { e.preventDefault(); $(this).addClass('over'); })
     .on('dragleave', '#drop', function () { $(this).removeClass('over'); })
     .on('drop', '#drop', function (e) { e.preventDefault(); $(this).removeClass('over'); choose(e.originalEvent.dataTransfer.files); })
+    .on('click', '[data-subbatch]', function () { loadBatch(String($(this).data('subbatch'))); })
+    .on('click', '[data-subret]', function () { subTarget = +$(this).data('subret'); $('#subNote').val(''); $('#subReturn').modal('show'); })
+    .on('click', '#subReturnOk', function () {
+      var note = ($('#subNote').val() || '').trim();
+      if (!note) return UI.toast('Cần ghi lý do cho nhân viên.', 'danger');
+      UI.closeModal();
+      Backend.updateSubmission(subTarget, { status: 'returned', note: note }).then(function () {
+        app.refresh();
+        UI.toast('Đã trả lại cho nhân viên kèm lý do.');
+      }).catch(function (e) { UI.toast(Backend.message(e), 'danger'); });
+    })
     .on('click', '[data-act]', function () {
       var act = $(this).data('act');
       if (act === 'read') startRead();

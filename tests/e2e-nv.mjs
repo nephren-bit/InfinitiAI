@@ -1,0 +1,107 @@
+// Test trang nhân viên trên Chrome thật (179A–195A). Chạy sau db reset + upload-seed-files, khi web đang chạy.
+// node tests/e2e-nv.mjs [http://127.0.0.1:5500/app/]
+import path from 'node:path';
+import {launch, sleep} from '../tools/cdp.mjs';
+import {PUBLIC, CONFIG, as} from '../tools/supa.mjs';
+
+const BASE = process.argv[2] || 'http://127.0.0.1:5500/app/';
+const SAMPLE = path.join(PUBLIC, 'app', 'du-lieu-mau', 'sach');
+const EMAIL = 'nv0012@example.com', PASS = 'NhanVien@2026';
+const c = await launch();
+let pass = 0, fail = 0;
+const T0 = Date.now();
+const ok = (name, cond, extra = '') => { cond ? pass++ : fail++; console.log(((Date.now() - T0) / 1000).toFixed(0).padStart(4), cond ? 'ok  ' : 'FAIL', name, extra); };
+const wait = async (expr, ms = 15000) => { for (let t = 0; t < ms; t += 200) { if (await c.ev(expr).catch(() => false)) return true; await sleep(200); } return false; };
+const text = q => c.ev(`(document.querySelector(${JSON.stringify(q)})||{}).innerText||''`);
+const click = async q => { await c.ev(`document.querySelector(${JSON.stringify(q)}).click()`); await sleep(400); };
+const go = async u => { await c.go(BASE + u); await sleep(600); };
+
+async function login(email, password = CONFIG.password, first = false) {
+  await c.go(BASE + 'dang-nhap.html');
+  await c.ev('Backend.db.auth.signOut().then(() => 1)');
+  await c.go(BASE + 'dang-nhap.html');
+  if (first) await click('#activate');
+  await c.ev(`(() => { document.querySelector('#email').value = ${JSON.stringify(email)}; document.querySelector('#password').value = ${JSON.stringify(password)}; document.querySelector('#loginForm').requestSubmit(); return 1 })()`);
+  return wait("!/dang-nhap/.test(location.pathname) && document.readyState === 'complete' && !/Đang tải/.test(document.body.innerText)", 20000);
+}
+
+try {
+  await c.size(420, 900);
+
+  // HR mời từ hồ sơ cá nhân (179A)
+  ok('HR đăng nhập', await login('hr@example.com'));
+  await go('ho-so-nhan-vien.html?code=NV-0012');
+  await wait("!!document.querySelector('#inviteEmail')");
+  await c.ev(`(() => { document.querySelector('#inviteEmail').value = ${JSON.stringify(EMAIL)}; return 1 })()`);
+  await click('#inviteBtn');
+  ok('HR mời nhân viên từ hồ sơ cá nhân', await wait("/Đã mời/.test((document.querySelector('#portalBox')||{}).innerText||'')"), await text('#portalBox'));
+
+  // Nhân viên tạo mật khẩu lần đầu, vào trang cá nhân
+  ok('Nhân viên tạo mật khẩu lần đầu và vào trang cá nhân', await login(EMAIL, PASS, true) && /nhan-vien/.test(await c.ev('location.pathname')));
+  await wait("!!document.querySelector('#nvName')");
+  ok('Trang nhân viên hiện đúng người', /Nguyễn Văn A/.test(await text('#nvName')) && /NV-0012/.test(await text('#main')));
+  ok('Trang nhân viên báo đủ giấy tờ bắt buộc', /Đủ giấy tờ/.test(await text('#nvMissing')), await text('#nvMissing'));
+  ok('Nhân viên thấy ô mật của chính mình (183A)', /\d{8,}/.test(await text('#nvInfo')) && /đồng\/tháng/.test(await text('#nvInfo')));
+  ok('Nhân viên thấy kỹ năng của mình (185A)', (await c.ev("document.querySelectorAll('#nvSkills .skill-chip').length")) > 0);
+  ok('Trang nhân viên không có ảnh giấy tờ (182A)', await c.ev("!document.querySelector('#main img')"));
+  await go('kho-hop-dong.html');
+  ok('Nhân viên mở màn nội bộ thì về trang cá nhân', await wait("/nhan-vien/.test(location.pathname)"));
+
+  // Gửi 2 file cập nhật
+  await wait("!!document.querySelector('#nvFiles')");
+  await c.ev("(() => { $('#nvType').val('degree').trigger('change'); return 1 })()");
+  await c.file('#nvFiles', [path.join(SAMPLE, 'NV-0031-degree.pdf')]);
+  await c.ev("(() => { $('#nvFiles').trigger('change'); return 1 })()");
+  await sleep(300);
+  await click('#nvSend');
+  ok('Nhân viên gửi bằng cấp mới', await wait("/Đã nộp/.test((document.querySelector('#nvSent')||{}).innerText||'')", 20000), await text('#nvSent'));
+  await c.ev("(() => { $('#nvType').val('cv').trigger('change'); return 1 })()");
+  await c.file('#nvFiles', [path.join(SAMPLE, 'NV-0031-cv.pdf')]);
+  await c.ev("(() => { $('#nvFiles').trigger('change'); return 1 })()");
+  await sleep(300);
+  await click('#nvSend');
+  ok('Nhân viên gửi thêm CV', await wait("document.querySelectorAll('#nvSent .badge').length === 2", 20000));
+
+  // HR nạp bằng cấp vào lượt đọc, tạo hồ sơ; trả lại CV kèm lý do
+  await c.size(1366, 900);
+  ok('HR đăng nhập lại', await login('hr@example.com'));
+  await go('hop-dong.html');
+  ok('HR thấy hộp nhân viên gửi cập nhật', await wait("document.querySelectorAll('#subInbox [data-subret]').length === 2"), await text('#subInbox'));
+  const ids = await c.ev("[...document.querySelectorAll('#subInbox [data-subret]')].map(b => ({id: b.dataset.subret, t: b.parentElement.innerText}))");
+  const cvSub = ids.find(x => /Sơ yếu/.test(x.t)), degSub = ids.find(x => /Bằng cấp/.test(x.t));
+  await c.ev(`document.querySelector('[data-subret="${cvSub.id}"]').click()`);
+  await sleep(600);
+  await c.ev("(() => { document.querySelector('#subNote').value = 'CV thiếu trang 2, gửi lại bản đủ'; return 1 })()");
+  await click('#subReturnOk');
+  ok('HR trả lại CV kèm lý do', await wait("document.querySelectorAll('#subInbox [data-subret]').length === 1", 15000));
+  await click('[data-subbatch]');
+  ok('HR nạp file nhân viên gửi vào ô tải hồ sơ', await wait("document.querySelectorAll('#fileList li').length === 1", 30000), await text('#uploadCard'));
+  await click('[data-act=read]');
+  await wait("!!document.querySelector('[data-ftype]')", 180000);
+  ok('Loại hồ sơ lấy theo loại nhân viên khai (bằng cấp)', (await c.ev("$('[data-ftype=0]').val()")) === 'degree');
+  ok('Mã nhân viên của lượt là NV-0012', /NV-0012/.test(await text('#batchInfo')), await text('#batchInfo'));
+  await click('[data-act=send]');
+  ok('HR tải lên, sang màn rà soát', await wait("/chi-tiet-hop-dong/.test(location.pathname) && !!document.querySelector('#cf-code')", 30000));
+  const rid = await c.ev("new URLSearchParams(location.search).get('id')");
+  const hr = await as('hr@example.com');
+  const sub = (await hr.from('submissions').select('status, record_id').eq('id', degSub.id).single()).data;
+  ok('Mục nhân viên gửi nối với hồ sơ mới', sub.status === 'processing' && sub.record_id === rid, JSON.stringify(sub));
+
+  // Nhân viên thấy trạng thái rút gọn và lý do trả lại
+  await c.size(420, 900);
+  ok('Nhân viên đăng nhập lại', await login(EMAIL, PASS));
+  await wait("!!document.querySelector('#nvSent')");
+  const sent = await text('#nvSent');
+  ok('Nhân viên thấy bằng cấp "HR đang xem" (186A)', /HR đang xem/.test(sent), sent);
+  ok('Nhân viên thấy CV "Cần bổ sung" kèm lý do (187A)', /Cần bổ sung/.test(sent) && /thiếu trang 2/.test(sent));
+  ok('Chuông báo có mục mới (194A)', (await c.ev("+((document.querySelector('#bellCount')||{}).innerText||0)")) >= 1);
+  ok('Nhân viên không thấy góp ý nội bộ, đường dẫn file', !/HS-\d{4}\/|goc\.|luu\.jpg/.test(await text('#main')));
+} catch (e) {
+  fail++;
+  console.log('LỖI', e.message);
+} finally {
+  if (c.errors.length) console.log('Lỗi trên trang:', c.errors.filter(e => !/grant_type=password/.test(e)));
+  await c.close();
+  console.log(`\n${pass} ok, ${fail} lỗi`);
+  process.exit(fail ? 1 : 0);
+}

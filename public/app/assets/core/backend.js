@@ -55,14 +55,17 @@
 
   // Đọc toàn bộ dữ liệu người dùng được xem.
   function load() {
-    var admin = me.role === 'admin', secret = me.role === 'hr' || me.role === 'gd';
+    // Nhân viên (nv) không đọc bảng hồ sơ; trang cá nhân lấy dữ liệu qua myProfile().
+    var admin = me.role === 'admin', nv = me.role === 'nv', secret = me.role === 'hr' || me.role === 'gd';
     return Promise.all([
-      admin ? Promise.resolve([]) : fetchAll('records_v', 'id, data', 'id'),
+      admin || nv ? Promise.resolve([]) : fetchAll('records_v', 'id, data', 'id'),
       db.from('accounts').select('*').order('id').then(check),
       admin ? db.from('audit').select('at, who, email, text').order('id', { ascending: false }).limit(300).then(check) : Promise.resolve([]),
       admin ? Promise.resolve([]) : db.from('skills').select('*').order('name').then(check),
       secret ? fetchAll('records_secret', 'id, data', 'id') : Promise.resolve([]),
-      admin ? Promise.resolve([]) : db.from('settings').select('key, value').then(check)
+      admin || nv ? Promise.resolve([]) : db.from('settings').select('key, value').then(check),
+      // 190A: HR thấy giấy tờ nhân viên gửi cập nhật.
+      me.role === 'hr' ? db.from('submissions').select('*').order('id', { ascending: false }).limit(500).then(check) : Promise.resolve([])
     ]).then(function (r) {
       var settings = {};
       r[5].forEach(function (x) { settings[x.key] = x.value; });
@@ -81,6 +84,7 @@
         audit: r[2].reverse().map(function (l) { return { at: l.at, who: l.who + (l.email ? ' (' + l.email + ')' : ''), text: l.text }; }),
         skills: r[3],
         settings: settings,
+        submissions: r[6],
         list: [], jobs: [], next: 1, nextJob: 1
       };
       cache.accounts.forEach(function (u) { if (!u.pending) delete u.pending; });
@@ -287,6 +291,45 @@
       });
     }).then(function (data) { return load().then(function () { return data; }); });
   }
+  /* ---------- Trang nhân viên (179A–195A) ---------- */
+
+  // HR mời nhân viên đã có hồ sơ lưu kho; máy chủ tạo tài khoản vai trò nv.
+  function inviteEmployee(code, email) {
+    return db.rpc('invite_employee', { p_code: code, p_email: email }).then(check).then(function (id) { return load().then(function () { return id; }); });
+  }
+  // Hồ sơ của chính nhân viên (đã lọc ở máy chủ: không có góp ý nội bộ, nhật ký, đường dẫn file).
+  function myProfile() { return db.rpc('my_profile').then(check); }
+  // Nhân viên gửi giấy tờ cập nhật: file vào kho chờ xử lý, mỗi file một dòng chờ HR rà soát.
+  function submitFiles(code, type, files) {
+    var batch = new Date().toISOString().replace(/\D/g, '').slice(0, 14) + '-' + Math.random().toString(36).slice(2, 8);
+    return files.reduce(function (chain, f, i) {
+      return chain.then(function () {
+        var ext = (f.name.match(/\.(pdf|jpe?g|png)$/i) || ['', 'pdf'])[1].toLowerCase();
+        var path = code + '/' + batch + '/' + (i + 1) + '.' + ext;
+        return upload('ban-cho', path, f, f.type || 'application/octet-stream').then(function () {
+          return db.from('submissions').insert({ code: code, type: type, file_name: f.name, path: path, size: f.size, batch: batch }).then(check);
+        });
+      });
+    }, Promise.resolve()).then(function () { return audit('Nhân viên gửi ' + files.length + ' file cập nhật'); });
+  }
+  // HR mở file nhân viên gửi (link 5 phút, ghi nhật ký) và cập nhật trạng thái.
+  function submissionFile(sub) {
+    return db.storage.from('ban-cho').createSignedUrl(sub.path, LINK_SECONDS).then(function (r) {
+      if (r.error) throw r.error;
+      audit('Mở file nhân viên gửi #' + sub.id);
+      return window.fetch(r.data.signedUrl);
+    }).then(function (res) {
+      if (!res.ok) throw new Error('Không tải được file ' + sub.file_name);
+      return res.blob();
+    }).then(function (blob) { return new window.File([blob], sub.file_name, { type: blob.type || 'application/octet-stream' }); });
+  }
+  function updateSubmission(id, patch) {
+    return db.from('submissions').update(patch).eq('id', id).select('id').then(check).then(function (d) {
+      if (!d.length) throw new Error('Không cập nhật được giấy tờ nhân viên gửi #' + id);
+      return load();
+    });
+  }
+
   function resetPassword(email) {
     return db.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/app/dang-nhap.html' }).then(function (r) {
       if (r.error) throw r.error;
@@ -367,6 +410,7 @@
     fileUrl: fileUrl, upload: upload, removeFile: removeFile, nextCode: nextCode, nextRecordId: nextRecordId, nextAccountId: nextAccountId,
     fetchRecordsPage: fetchRecordsPage, dashboardSummary: dashboardSummary, mergeSkills: mergeSkills,
     requestDisposal: requestDisposal, decideDisposal: decideDisposal, purgeRecord: purgeRecord, resetPassword: resetPassword,
+    inviteEmployee: inviteEmployee, myProfile: myProfile, submitFiles: submitFiles, submissionFile: submissionFile, updateSubmission: updateSubmission,
     audit: audit, message: message, stamp: stamp, saveFile: saveBlob, lib: lib,
     me: function () { return me; },
     onFail: function (fn) { onFail = fn; }

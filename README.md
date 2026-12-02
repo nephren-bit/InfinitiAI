@@ -32,7 +32,8 @@ Mật khẩu chung: `Demo@2026`. Màn đăng nhập có nút điền sẵn cho t
 | Kho | Xem theo phòng ban, loại hồ sơ hoặc theo người. Tìm không cần dấu, lọc kết hợp. Cảnh báo hồ sơ sắp hết hạn. Xuất Excel danh sách đang xem; HR, Giám đốc tải zip toàn bộ hồ sơ một người |
 | Nghỉ việc | Quyết định chấm dứt hợp đồng đưa nhân viên sang mục "Đã nghỉ việc". HR đặt số năm lưu cho từng loại; hồ sơ quá hạn chỉ được cảnh báo, không tự xóa |
 | Hồ sơ cá nhân | Tự ghép từ hồ sơ đã lưu kho: thông tin cơ bản, liên hệ, giấy tờ còn thiếu (hợp đồng, CV, bằng cấp, bản sao CCCD, phiếu thông tin; giấy khám sức khỏe tạm không bắt buộc), liên hệ khẩn cấp, lương và tài khoản (chỉ HR, Giám đốc), kỹ năng, mốc thời gian |
-| Kỹ năng | Gợi ý từ CV và bằng cấp theo danh mục có từ đồng nghĩa. Tra cứu ai có kỹ năng gì |
+| Kỹ năng | Gợi ý từ CV và bằng cấp theo danh mục có từ đồng nghĩa. Tìm theo **bộ kỹ năng**: chọn nhiều kỹ năng (gõ không dấu, tính cả tên gọi khác), ra người có ít nhất một kỹ năng, cột "Khớp x/y", người khớp nhiều đứng trước. Kho hồ sơ có bộ lọc kỹ năng: hiện mọi hồ sơ của người khớp |
+| Trang nhân viên | HR mời nhân viên đã có hồ sơ lưu kho từ màn Hồ sơ cá nhân. Nhân viên (`nhan-vien.html`, ưu tiên điện thoại) xem giấy tờ, trạng thái rút gọn, giấy tờ còn thiếu, thông tin và ô mật của chính mình, kỹ năng; gửi phiếu thông tin, bằng cấp, bản sao CCCD, CV (tối đa 10 file mỗi lần) vào kho chờ xử lý. HR nạp cả lượt vào ô tải hồ sơ để đọc chữ và rà soát, hoặc trả lại kèm lý do. Tài khoản tự khóa từ ngày nghỉ việc |
 | Bảo mật | Phân quyền trên máy chủ (Postgres RLS). Link xem file hết hạn sau 5 phút. Chữ chìm tên người xem. Mọi lượt xem, tải đều ghi nhật ký |
 
 ## Cấu trúc thư mục

@@ -87,9 +87,19 @@
       return '<span class="skill-chip">' + esc(n) + '<a class="ml-1 small" href="chi-tiet-hop-dong.html?id=' + from[n][0] + '&amp;from=kho" title="Hồ sơ nguồn">' + from[n][0] + '</a></span>';
     }).join('') + '</div>' : '<p class="mb-0" id="profileSkills">Chưa có kỹ năng từ CV hoặc bằng cấp đã lưu kho.</p>';
 
+    // 179A, 180B: HR mời nhân viên đã có hồ sơ lưu kho dùng trang cá nhân; người đã nghỉ việc thì không mời.
+    var nvAcc = s.accounts.filter(function (u) { return u.code === p.code && u.role === 'nv'; })[0];
+    var portal = s.role !== 'hr' ? '' : UI.card('Trang cá nhân của nhân viên', '<div id="portalBox">' + (nvAcc
+      ? '<p class="mb-1">Đã mời <b>' + esc(nvAcc.email) + '</b> · ' + (nvAcc.active ? '<span class="text-success">đang hoạt động</span>' : '<span class="text-danger">đã khóa</span>') + '</p>' +
+        '<p class="small mb-0">Nhân viên vào trang đăng nhập, bấm "Lần đầu đăng nhập? Tạo mật khẩu" bằng email này. Tài khoản tự khóa từ ngày nghỉ việc.</p>'
+      : p.gone ? '<p class="mb-0 small">Nhân viên đã nghỉ việc, không mời được.</p>'
+      : '<p class="small">Nhân viên xem giấy tờ, trạng thái, thông tin của mình và gửi giấy tờ cập nhật cho HR.</p>' +
+        '<div class="input-group input-group-sm"><input class="form-control" type="email" id="inviteEmail" placeholder="Email của nhân viên" aria-label="Email của nhân viên" value="' + esc(c && c.email || '') + '">' +
+        '<div class="input-group-append"><button type="button" class="btn btn-primary" id="inviteBtn">' + icon('paper-plane', 'mr-1') + 'Mời</button></div></div>') + '</div>');
+
     $('#main').html(
       UI.head('Hồ sơ cá nhân', '<a class="btn btn-sm btn-light border" href="kho-hop-dong.html?by=person&amp;a=' + encodeURIComponent(p.code) + '">' + icon('arrow-left', 'mr-1') + 'Về kho</a>') +
-      '<div class="row"><div class="col-lg-6">' + UI.card('Thông tin cơ bản', basic) + money + '</div>' +
+      '<div class="row"><div class="col-lg-6">' + UI.card('Thông tin cơ bản', basic) + money + portal + '</div>' +
         '<div class="col-lg-6">' + UI.card('Thông tin liên hệ', contact) + UI.card('Liên hệ khẩn cấp, địa chỉ', '<div id="sosInfo">' + sos + '</div>') +
           UI.card('Cảnh báo', warn ? '<ul class="list-group list-group-flush" id="warnings">' + warn + '</ul>' : '<p class="mb-0 text-success" id="warnings">' + icon('check-circle', 'mr-1') + 'Đủ giấy tờ, không có hồ sơ sắp hết hạn.</p>') +
       '</div></div>' +
@@ -98,5 +108,14 @@
       '<p class="small">Thông tin tự ghép từ hồ sơ đã lưu kho: phòng ban và chức danh theo hồ sơ mới nhất, ngày vào làm theo hợp đồng đầu tiên.</p>');
   }
 
-  UI.mount('archive', render).refresh();
+  var app = UI.mount('archive', render);
+  app.refresh();
+
+  $('#main').on('click', '#inviteBtn', function () {
+    var email = ($('#inviteEmail').val() || '').trim(), btn = $(this).prop('disabled', true);
+    Backend.inviteEmployee(code, email).then(function () {
+      app.refresh();
+      UI.toast('Đã mời ' + email + '. Nhân viên vào trang đăng nhập, bấm "Lần đầu đăng nhập? Tạo mật khẩu".');
+    }).catch(function (e) { btn.prop('disabled', false); UI.toast(Backend.message(e), 'danger'); });
+  });
 })(jQuery);

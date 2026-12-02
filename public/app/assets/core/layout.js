@@ -93,6 +93,11 @@
 
   function mount(active, render) {
     var s = Store.load();
+    // Nhân viên chỉ dùng trang cá nhân (195A).
+    if (s.role === 'nv') {
+      location.replace('nhan-vien.html');
+      return { refresh: function () {}, update: function () { return false; }, commit: function () { return false; } };
+    }
     var menu = [
       ['overview', 'Tổng quan', 'tachometer-alt', ['hr', 'tp', 'gd'], 'tong-quan.html'],
       ['contract', 'Hồ sơ nhân viên', 'file-alt', ['hr', 'tp', 'gd'], 'hop-dong.html'],

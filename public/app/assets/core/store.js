@@ -14,7 +14,9 @@
     hr: { label: 'Hành chính-HR', img: 'undraw_profile_1.svg' },
     tp: { label: 'Trưởng phòng', dept: 'Kinh doanh', img: 'undraw_profile_2.svg' },
     gd: { label: 'Giám đốc', img: 'undraw_profile.svg' },
-    admin: { label: 'Admin kỹ thuật', img: 'undraw_profile_3.svg' }
+    admin: { label: 'Admin kỹ thuật', img: 'undraw_profile_3.svg' },
+    // 179A: nhân viên dùng trang cá nhân nhan-vien.html, không vào các màn nội bộ.
+    nv: { label: 'Nhân viên', img: 'undraw_profile.svg' }
   };
 
   var STATUS = {
@@ -185,7 +187,7 @@
 
   function account(s, id) { return s.accounts.filter(function (u) { return u.id === id; })[0]; }
   function dept(s) { return s.dept || ROLES.tp.dept; }
-  function home(role) { return role === 'admin' ? 'tai-khoan.html' : 'tong-quan.html'; }
+  function home(role) { return role === 'admin' ? 'tai-khoan.html' : role === 'nv' ? 'nhan-vien.html' : 'tong-quan.html'; }
   function roleText(role, d) { return ROLES[role].label + (role === 'tp' && d ? ' ' + d : ''); }
 
   function audit(s, who, text) { s.audit.push({ at: new Date().toISOString(), who: who, text: text }); }
