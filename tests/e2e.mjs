@@ -343,10 +343,22 @@ try {
   ok('Kho: trang cá nhân mở từ kết quả lọc có nút quay lại kết quả', /Về kết quả lọc kỹ năng/.test(await text('#backLink')) && /skills=/.test(await c.ev("document.querySelector('#backLink').getAttribute('href')")));
   await click('#backLink');
   await wait("/kho-hop-dong/.test(location.pathname) && !!document.querySelector('#storeSkill')");
-  ok('Kho: đang lọc kỹ năng thì ẩn ô tìm, bộ lọc khác và xuất Excel', await c.ev("!document.querySelector('#filters') && !document.querySelector('#exportXlsx') && !document.querySelector('#storeSearch')"));
-  await c.ev("document.querySelector('[data-skill-rm]').click()");
-  await sleep(500);
-  ok('Kho: bỏ kỹ năng thì các bộ lọc và xuất Excel hiện lại', await c.ev("!!document.querySelector('#filters') && !!document.querySelector('#exportXlsx')"));
+  // 216A: đang lọc kỹ năng thì ẩn ô tìm, bộ lọc hồ sơ và các tab; chỉ lọc thêm phòng ban, tình trạng làm việc.
+  ok('Kho: đang lọc kỹ năng thì ẩn ô tìm, bộ lọc hồ sơ và các tab (216A)', await c.ev("!document.querySelector('#filters') && !document.querySelector('#storeSearch') && !document.querySelector('#storeViews') && !!document.querySelector('#skillFilters')"));
+  const skPeople = () => c.ev("[...document.querySelectorAll('#store [data-skperson]')].map(e => e.innerText)");
+  await c.ev("(() => { $('[data-skf=dept]').val('Kế toán').trigger('change'); return 1 })()"); await sleep(500);
+  const ktPeople = await skPeople();
+  ok('Kho: lọc kỹ năng + phòng ban, chỉ còn người phòng Kế toán (216A)', ktPeople.length > 0 && ktPeople.every(t => /Kế toán/.test(t)) && /phòng Kế toán/.test(await text('#crumbs')), ktPeople.length);
+  ok('Kho: đường dẫn giữ bộ lọc phòng ban để quay lại đúng kết quả', /skdept=/.test(await c.ev('location.search')));
+  await c.ev("(() => { $('[data-skf=dept]').val('').trigger('change'); return 1 })()"); await sleep(400);
+  await c.ev("(() => { $('[data-skf=work]').val('left').trigger('change'); return 1 })()"); await sleep(500);
+  const leftPeople = await skPeople();
+  ok('Kho: lọc kỹ năng + đã nghỉ việc, chỉ còn người đã nghỉ (216A)', leftPeople.length > 0 && leftPeople.every(t => /Đã nghỉ việc/.test(t)), leftPeople.length);
+  await c.ev("(() => { $('[data-skf=work]').val('').trigger('change'); return 1 })()"); await sleep(400);
+  await click('#exportXlsx');
+  ok('Kho: xuất Excel danh sách người theo kỹ năng, đúng số người (217A)', await wait("document.querySelector('#exportXlsx').dataset.exported === document.querySelector('#skillPeopleCount').innerText", 20000), await c.ev("document.querySelector('#exportXlsx').dataset.exported"));
+  await click('#skillClear');
+  ok('Kho: bấm Bỏ lọc kỹ năng thì ô tìm, bộ lọc và các tab hiện lại', await c.ev("!!document.querySelector('#filters') && !!document.querySelector('#storeViews') && !!document.querySelector('#storeSearch') && !document.querySelector('[data-skill-rm]')"));
 
   // Theo dõi hồ sơ gom theo nhân viên (203A–205A): mỗi người một dòng, bấm mới mở bộ hồ sơ.
   await go('hop-dong.html');

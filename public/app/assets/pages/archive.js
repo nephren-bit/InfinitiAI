@@ -1,8 +1,8 @@
 /* Màn Kho hồ sơ: một file hiện ở cả ba kiểu thư mục, không nhân bản. Chỉ xem (58A).
    Lọc kết hợp (117A), xuất Excel danh sách đang xem, không có cột mật (115A), tải zip toàn bộ hồ sơ một người cho HR, Giám đốc (116B).
    Người đã nghỉ việc chuyển sang mục riêng (118A); hồ sơ quá thời hạn lưu HR đặt thì chỉ cảnh báo, không xóa (119A).
-   Lọc theo kỹ năng (199A, 200B, 206A): chọn nhiều kỹ năng, hiện người có ít nhất một kỹ năng, bấm tên mới hiện hồ sơ;
-   khi đang lọc kỹ năng thì ô tìm, các bộ lọc khác và nút xuất Excel tạm ẩn. */
+   Lọc theo kỹ năng (199A, 206A, 216A, 217A): chọn nhiều kỹ năng, hiện người có ít nhất một kỹ năng, bấm tên mới hiện hồ sơ;
+   lọc thêm được theo phòng ban và tình trạng làm việc; xuất Excel danh sách người. Ô tìm, các bộ lọc hồ sơ và các tab tạm ẩn. */
 (function ($) {
   'use strict';
 
@@ -20,11 +20,14 @@
   // Lọc theo kỹ năng: các kỹ năng đã chọn và chữ đang gõ.
   // Bộ lọc kỹ năng nằm trên đường dẫn (?skills=Excel|SQL&open=NV-0012) để từ hồ sơ quay lại đúng kết quả.
   var skillPick = (q.get('skills') || '').split('|').filter(Boolean), skillText = '', skillOpen = {};
+  // 216A: lọc thêm kết quả kỹ năng theo phòng ban hiện tại và tình trạng làm việc (active: đang làm, left: đã nghỉ việc).
+  var skf = { dept: q.get('skdept') || '', work: /^(active|left)$/.test(q.get('skwork')) ? q.get('skwork') : '' };
   (q.get('open') || '').split('|').filter(Boolean).forEach(function (c) { skillOpen[c] = true; });
 
   function skillUrl() {
     var open = Object.keys(skillOpen).filter(function (c) { return skillOpen[c]; });
-    return 'kho-hop-dong.html?skills=' + encodeURIComponent(skillPick.join('|')) + (open.length ? '&open=' + encodeURIComponent(open.join('|')) : '');
+    return 'kho-hop-dong.html?skills=' + encodeURIComponent(skillPick.join('|')) + (open.length ? '&open=' + encodeURIComponent(open.join('|')) : '') +
+      (skf.dept ? '&skdept=' + encodeURIComponent(skf.dept) : '') + (skf.work ? '&skwork=' + skf.work : '');
   }
   function syncUrl() {
     try { window.history.replaceState(null, '', skillPick.length ? skillUrl() : url(by, a, b)); } catch (_e) { /* trình duyệt chặn */ }
@@ -151,14 +154,20 @@
 
   // Các hồ sơ đang hiện trên màn: dùng cho xuất Excel và đếm số hồ sơ.
   // Người khớp bộ kỹ năng (ít nhất một kỹ năng, nhiều khớp trước) và mọi hồ sơ đã lưu kho của họ.
+  // Các bộ lọc hồ sơ (phòng ban, loại, tình trạng, ngày) không áp vào kết quả kỹ năng; chỉ lọc theo skf (216A).
   function skillHits() {
-    var matches = SkillSearch.match(s, skillPick), codes = matches.map(function (m) { return m.p.code; });
-    return { matches: matches, found: pools().all.filter(function (k) { return codes.indexOf(k.fields.code) >= 0; }) };
+    var matches = SkillSearch.match(s, skillPick).filter(function (m) {
+      if (skf.dept && m.p.dept !== skf.dept) return false;
+      if (skf.work === 'active' && m.p.gone) return false;
+      if (skf.work === 'left' && !m.p.gone) return false;
+      return true;
+    }), codes = matches.map(function (m) { return m.p.code; });
+    return { matches: matches, found: files.filter(function (k) { return codes.indexOf(k.fields.code) >= 0; }) };
   }
 
   function skillView() {
     var hit = skillHits();
-    if (!hit.matches.length) return '<p class="mb-0" id="skillNone">Không có nhân viên nào có kỹ năng đã chọn.</p>';
+    if (!hit.matches.length) return '<p class="mb-0" id="skillNone">Không có nhân viên nào có kỹ năng đã chọn' + (skf.dept || skf.work ? ' trong phạm vi lọc' : '') + '.</p>';
     // 206A: danh sách người trước; bấm tên thì mở hồ sơ của người đó ngay bên dưới, mở được nhiều người.
     return '<h6 class="font-weight-bold text-gray-800">' + hit.matches.length + ' người · bấm tên để xem hồ sơ</h6><div id="skillPeople">' +
       hit.matches.map(function (m) {
@@ -167,7 +176,8 @@
         return '<div class="border rounded p-2 mb-2" data-skperson="' + esc(code) + '">' +
           '<button type="button" class="btn btn-link text-left p-0 w-100 text-decoration-none" data-skopen="' + esc(code) + '" aria-expanded="' + open + '">' +
             '<div class="d-flex flex-wrap justify-content-between align-items-center"><div class="mr-2">' + UI.icon(open ? 'chevron-down' : 'chevron-right', 'mr-2 text-gray-500') +
-              '<b class="text-gray-800">' + esc(m.p.name) + '</b> <span class="small text-gray-600">' + esc(code) + ' · ' + esc(m.p.dept) + '</span></div>' +
+              '<b class="text-gray-800">' + esc(m.p.name) + '</b> <span class="small text-gray-600">' + esc(code) + ' · ' + esc(m.p.dept) + '</span>' +
+              (m.p.gone ? ' <span class="badge badge-dark">Đã nghỉ việc</span>' : '') + '</div>' +
             '<div><b class="mr-2" data-match="' + m.have.length + '">Khớp ' + m.have.length + '/' + m.total + '</b>' +
               m.have.map(function (n) { return '<span class="skill-chip">' + esc(n) + '</span>'; }).join('') + '</div></div></button>' +
           (open ? '<div class="mt-2" data-skrecords="' + esc(code) + '">' + table(own) +
@@ -237,7 +247,8 @@
   }
 
   function crumbs() {
-    if (skillPick.length) return 'Lọc theo kỹ năng: ' + skillPick.map(esc).join(', ');
+    if (skillPick.length) return 'Lọc theo kỹ năng: ' + skillPick.map(esc).join(', ') + (skf.dept ? ' · phòng ' + esc(skf.dept) : '') +
+      (skf.work ? ' · ' + (skf.work === 'left' ? 'đã nghỉ việc' : 'đang làm') : '');
     if (term) return 'Kết quả tìm kiếm';
     var home = '<a href="' + esc(url(by)) + '">Kho hồ sơ</a> / ';
     if (soonOnly) return home + 'Sắp hết hạn trong 30 ngày';
@@ -259,7 +270,8 @@
   function draw() {
     syncUrl();
     var list = current();
-    $('#crumbs').html(crumbs() + ' <span class="text-gray-600 font-weight-normal">· <span id="storeCount">' + list.length + '</span> hồ sơ</span>');
+    $('#crumbs').html(crumbs() + ' <span class="text-gray-600 font-weight-normal">· ' + (skillPick.length ? '<span id="skillPeopleCount">' + skillHits().matches.length + '</span> người, ' : '') +
+      '<span id="storeCount">' + list.length + '</span> hồ sơ</span>');
     var p = pools();
     $('#store').html(skillPick.length ? skillView() : term ? search() : soonOnly ? table(p.active.filter(C.soon))
       : monthOnly ? table(list)
@@ -281,8 +293,16 @@
     };
     var skill = '<div class="mb-2" id="skillFilter"><label class="small font-weight-bold mb-1" for="storeSkill">Lọc theo kỹ năng</label>' +
       SkillSearch.picker(s, 'storeSkill', skillPick, skillText) +
-      (skillPick.length ? '<div class="small text-gray-600 mt-1">Hiện người có ít nhất một kỹ năng đã chọn, bấm tên để xem hồ sơ của người đó. Ô tìm, các bộ lọc khác và xuất Excel tạm ẩn khi đang lọc kỹ năng.</div>' : '') + '</div>';
-    if (skillPick.length) return skill;
+      (skillPick.length ? '<div class="small text-gray-600 mt-1">Hiện người có ít nhất một kỹ năng đã chọn, bấm tên để xem hồ sơ của người đó. Khi đang lọc kỹ năng, chỉ lọc thêm được theo phòng ban và tình trạng làm việc.</div>' : '') + '</div>';
+    if (skillPick.length) {
+      var skSel = function (key, list, empty, label) {
+        return '<div class="col-sm-6 col-lg-3 mb-2"><select class="custom-select custom-select-sm" data-skf="' + key + '" aria-label="' + label + '">' + options(list, skf[key], empty) + '</select></div>';
+      };
+      return skill + '<div class="form-row align-items-center" id="skillFilters">' +
+        (s.role === 'tp' ? '' : skSel('dept', depts.map(function (d) { return [d, d]; }), 'Mọi phòng ban', 'Lọc phòng ban của người')) +
+        skSel('work', [['active', 'Đang làm'], ['left', 'Đã nghỉ việc']], 'Đang làm và đã nghỉ', 'Lọc tình trạng làm việc') +
+        '<div class="col-auto mb-2"><button type="button" class="btn btn-sm btn-light border" id="skillClear">' + UI.icon('times', 'mr-1') + 'Bỏ lọc kỹ năng</button></div></div>';
+    }
     return skill + '<div class="form-row align-items-center" id="filters">' +
       sel('dept', depts.map(function (d) { return [d, d]; }), 'Mọi phòng ban', 'Lọc phòng ban') +
       sel('type', Object.keys(C.TYPES).map(function (t) { return [t, C.TYPES[t]]; }), 'Mọi loại hồ sơ', 'Lọc loại hồ sơ') +
@@ -310,15 +330,16 @@
       (skillPick.length ? '' : '<div class="input-group mb-2"><div class="input-group-prepend"><span class="input-group-text bg-white">' + UI.icon('search') + '</span></div>' +
         '<input class="form-control" id="storeSearch" type="search" aria-label="Tìm trong kho" placeholder="Tìm tên, mã NV, số văn bản hoặc loại hồ sơ (không cần dấu)" value="' + esc(term) + '"></div>') +
       filterBar() +
-      '<ul class="nav nav-pills mb-3" id="storeViews">' + Object.keys(VIEWS).map(function (v) {
+      // 216A: đang lọc kỹ năng thì ẩn các tab (mỗi tab là một kiểu xem hồ sơ khác, bấm vào sẽ mất bộ lọc kỹ năng).
+      (skillPick.length ? '<div class="mb-3"></div>' : '<ul class="nav nav-pills mb-3" id="storeViews">' + Object.keys(VIEWS).map(function (v) {
         return pill(url(v), v === by && plain, VIEWS[v][1], VIEWS[v][0]);
       }).join('') +
         pill('kho-hop-dong.html?soon=1', soonOnly, 'hourglass-half', 'Sắp hết hạn (' + p.active.filter(C.soon).length + ')') +
         pill('kho-hop-dong.html?left=1', leftOnly, 'user-slash', 'Đã nghỉ việc (' + groupBy(p.left, 'code').length + ')', 'leftTab') +
-        (canBulk() ? pill('kho-hop-dong.html?due=1', dueOnly, 'calendar-times', 'Đến hạn tiêu hủy (' + Object.keys(dueList()).length + ')', 'dueTab') : '') + '</ul>' +
+        (canBulk() ? pill('kho-hop-dong.html?due=1', dueOnly, 'calendar-times', 'Đến hạn tiêu hủy (' + Object.keys(dueList()).length + ')', 'dueTab') : '') + '</ul>') +
       '<div class="card shadow mb-4"><div class="card-header py-3 d-flex flex-wrap justify-content-between align-items-center">' +
         '<h6 class="m-0 font-weight-bold text-primary text-break" id="crumbs"></h6>' +
-        (skillPick.length ? '' : '<button type="button" class="btn btn-sm btn-outline-success" id="exportXlsx">' + UI.icon('file-excel', 'mr-1') + 'Xuất Excel</button>') + '</div>' +
+        '<button type="button" class="btn btn-sm btn-outline-success" id="exportXlsx">' + UI.icon('file-excel', 'mr-1') + (skillPick.length ? 'Xuất Excel danh sách người' : 'Xuất Excel') + '</button></div>' +
         '<div class="card-body" id="store"></div></div>' +
       UI.modal('disposeModal', 'Đề xuất tiêu hủy hồ sơ quá hạn',
         '<p class="small mb-2" id="disposeWho"></p>' +
@@ -329,7 +350,18 @@
 
   /* ---------- Xuất Excel (115A) ---------- */
 
+  // 217A: đang lọc kỹ năng thì xuất danh sách người, mỗi người một dòng, không có cột mật.
+  function skillRows() {
+    return skillHits().matches.map(function (m) {
+      return {
+        'Mã nhân viên': m.p.code, 'Họ tên': m.p.name, 'Phòng ban': m.p.dept, 'Chức danh': m.p.title || '', 'Tình trạng': m.p.state[0],
+        'Kỹ năng khớp': m.have.join(', '), 'Số khớp': m.have.length + '/' + m.total, 'Mọi kỹ năng': Object.keys(m.skills).sort().join(', ')
+      };
+    });
+  }
+
   function exportXlsx() {
+    if (skillPick.length) return writeXlsx(skillRows(), 'Kỹ năng', 'kho-ky-nang-', ' người theo kỹ năng', 'người');
     var list = current().slice().sort(function (x, y) { return x.fields.code.localeCompare(y.fields.code) || x.fields.start.localeCompare(y.fields.start); });
     if (!list.length) return UI.toast('Không có hồ sơ nào để xuất.', 'danger');
     var due = dueOnly ? dueList() : {};
@@ -343,16 +375,21 @@
       if (dueOnly) r['Đến hạn tiêu hủy'] = C.date(due[k.id]);
       return r;
     });
+    writeXlsx(rows, 'Kho hồ sơ', 'kho-ho-so-', ' hồ sơ', 'hồ sơ');
+  }
+
+  function writeXlsx(rows, sheet, prefix, what, unit) {
+    if (!rows.length) return UI.toast('Không có ' + unit + ' nào để xuất.', 'danger');
     var btn = $('#exportXlsx').prop('disabled', true);
     Backend.lib(XLSX_SRC, XLSX_SRI).then(function () {
       var ws = window.XLSX.utils.json_to_sheet(rows), wb = window.XLSX.utils.book_new();
       ws['!cols'] = Object.keys(rows[0]).map(function (h) { return { wch: Math.max(12, h.length + 2) }; });
-      window.XLSX.utils.book_append_sheet(wb, ws, 'Kho hồ sơ');
+      window.XLSX.utils.book_append_sheet(wb, ws, sheet);
       var out = window.XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-      Backend.saveFile(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'kho-ho-so-' + C.day() + '.xlsx');
-      Backend.audit('Xuất Excel ' + rows.length + ' hồ sơ từ Kho (' + $('<div>').html(crumbs()).text() + ')');
+      Backend.saveFile(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), prefix + C.day() + '.xlsx');
+      Backend.audit('Xuất Excel ' + rows.length + what + ' từ Kho (' + $('<div>').html(crumbs()).text() + ')');
       btn.attr('data-exported', rows.length);
-      UI.toast('Đã xuất ' + rows.length + ' hồ sơ.');
+      UI.toast('Đã xuất ' + rows.length + ' ' + unit + '.');
     }).catch(function (e) { UI.toast(Backend.message(e), 'danger'); })
       .then(function () { btn.prop('disabled', false); });
   }
@@ -411,6 +448,8 @@
     })
     .on('input', '#storeSearch', function () { term = this.value.trim(); draw(); })
     .on('change', '[data-flt]', function () { flt[$(this).data('flt')] = this.value; app.refresh(); })
+    .on('change', '[data-skf]', function () { skf[$(this).data('skf')] = this.value; skillOpen = {}; app.refresh(); })
+    .on('click', '#skillClear', function () { skillPick = []; skillText = ''; skillOpen = {}; skf = { dept: '', work: '' }; app.refresh(); })
     .on('click', '#clearFilters', function () { flt = { dept: '', type: '', status: '', from: '', to: '' }; app.refresh(); })
     .on('click', '#exportXlsx', exportXlsx)
     .on('click', '#zipPerson', function () { zipPerson($(this)); })
