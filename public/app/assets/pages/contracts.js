@@ -394,6 +394,9 @@
       if (job.who !== 'new' && codes.indexOf(job.who) < 0) job.who = codes.length === 1 ? codes[0] : codes.length ? '' : 'new';
       job.batchCode = job.who === 'new' ? job.newCode : job.who;
     }
+    // Nhân viên đã có hồ sơ lưu kho với mã của lượt này.
+    var known = !old && job.batchCode ? C.person(s, job.batchCode) : null;
+    if (known) job.batchName = known.name;
     ok.forEach(function (it) {
       if (!it.type || old) return;
       var x = it.extracted, f = x.fields;
@@ -409,7 +412,15 @@
           if (job.code) delete x.flags.code; else x.flags.code = 'Lấy theo file khác cùng lượt';
         }
       }
-      if (job.batchName && !f.name) { f.name = job.batchName; x.flags.name = 'Lấy theo file khác cùng lượt'; }
+      // Mã của nhân viên đã có hồ sơ (cập nhật, không phải người mới): họ tên lấy theo hồ sơ, không theo chữ đọc được,
+      // để không bị báo "mã đang thuộc về người khác" khi OCR đọc sai tên (ảnh viết tay, ảnh mờ).
+      if (known) {
+        if (!f.name || C.plain(f.name) !== C.plain(known.name)) {
+          if (f.name) x.notes.push('Họ tên đọc được (' + f.name + ') khác hồ sơ của ' + job.batchCode + ', đã dùng tên trong hồ sơ: ' + known.name + '.');
+          f.name = known.name;
+          x.flags.name = 'Theo hồ sơ của nhân viên, cần kiểm tra';
+        }
+      } else if (job.batchName && !f.name) { f.name = job.batchName; x.flags.name = 'Lấy theo file khác cùng lượt'; }
       else if (job.batchName && C.plain(f.name) !== C.plain(job.batchName)) x.notes.push('Họ tên đọc được khác các file khác (' + job.batchName + ').');
       // 153A: số văn bản đã có thì bỏ qua file này (file đã tải lên trong lượt này thì không xét).
       if (it.sent) return;

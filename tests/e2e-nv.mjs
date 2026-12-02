@@ -86,16 +86,34 @@ try {
   const hr = await as('hr@example.com');
   const sub = (await hr.from('submissions').select('status, record_id').eq('id', degSub.id).single()).data;
   ok('Mục nhân viên gửi nối với hồ sơ mới', sub.status === 'processing' && sub.record_id === rid, JSON.stringify(sub));
+  // File mẫu ghi tên người khác (Trần Minh Khôi): hồ sơ cập nhật phải mang tên trong hồ sơ của NV-0012, gửi duyệt không bị báo trùng mã.
+  const recName = await c.ev(`(() => { const s = Store.load(); return Contracts.find(s, '${rid}').fields.name; })()`);
+  ok('Hồ sơ cập nhật lấy họ tên theo hồ sơ nhân viên, không theo chữ đọc được', recName === 'Nguyễn Văn A', recName);
+  await c.ev("document.querySelectorAll('[data-check]').forEach(e => e.checked = true)");
+  await click('[data-act=submit]');
+  await sleep(1500);
+  const st = await c.ev(`(() => { const s = Store.load(); return Contracts.find(s, '${rid}').status; })()`);
+  ok('Gửi duyệt hồ sơ cập nhật không bị báo "mã đang thuộc về người khác"', st === 'tp', st + ' · ' + await text('#notice'));
 
   // Nhân viên thấy trạng thái rút gọn và lý do trả lại
   await c.size(420, 900);
   ok('Nhân viên đăng nhập lại', await login(EMAIL, PASS));
   await wait("!!document.querySelector('#nvSent')");
   const sent = await text('#nvSent');
-  ok('Nhân viên thấy bằng cấp "HR đang xem" (186A)', /HR đang xem/.test(sent), sent);
+  ok('Nhân viên thấy bằng cấp "Đang duyệt" sau khi HR gửi duyệt (186A)', /Đang duyệt/.test(sent), sent);
   ok('Nhân viên thấy CV "Cần bổ sung" kèm lý do (187A)', /Cần bổ sung/.test(sent) && /thiếu trang 2/.test(sent));
   ok('Chuông báo có mục mới (194A)', (await c.ev("+((document.querySelector('#bellCount')||{}).innerText||0)")) >= 1);
   ok('Nhân viên không thấy góp ý nội bộ, đường dẫn file', !/HS-\d{4}\/|goc\.|luu\.jpg/.test(await text('#main')));
+
+  // Nộp lại CV sau khi bị trả: mục cũ thành "Đã nộp lại", tắt cảnh báo.
+  await c.ev("(() => { $('#nvType').val('cv').trigger('change'); return 1 })()");
+  await c.file('#nvFiles', [path.join(SAMPLE, 'NV-0031-cv.pdf')]);
+  await c.ev("(() => { $('#nvFiles').trigger('change'); return 1 })()");
+  await sleep(300);
+  await click('#nvSend');
+  await wait("document.querySelectorAll('#nvSent .badge').length === 3", 20000);
+  const sent2 = await text('#nvSent');
+  ok('Nộp lại sau khi bị trả thì mục cũ thành "Đã nộp lại", không còn cảnh báo', /Đã nộp lại/.test(sent2) && !/Cần bổ sung/.test(sent2) && !(await c.ev("!!document.querySelector('#nvRedo')")), sent2.replace(/\s+/g, ' '));
 } catch (e) {
   fail++;
   console.log('LỖI', e.message);

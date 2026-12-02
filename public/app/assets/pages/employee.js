@@ -16,11 +16,16 @@
   function recShort(st) {
     return st === 'stored' ? ['Đã lưu', 'success'] : st === 'tp' || st === 'gd' ? ['Đang duyệt', 'primary'] : ['HR đang xem', 'warning'];
   }
+  // Đã gửi bản mới cùng loại sau khi bị trả lại: tạm tắt cảnh báo cho mục cũ.
+  function resent(x) {
+    return data.submissions.some(function (y) { return y.type === x.type && y.id > x.id && y.created_at > x.updated_at; });
+  }
   function subShort(x) {
     if (x.status === 'submitted') return ['Đã nộp', 'info'];
-    if (x.status === 'returned') return ['Cần bổ sung', 'danger'];
     if (x.status === 'cancelled') return ['Đã hủy', 'secondary'];
-    return !x.record_status || x.record_status === 'cancelled' ? ['Cần bổ sung', 'danger'] : recShort(x.record_status);
+    var redo = x.status === 'returned' || !x.record_status || x.record_status === 'cancelled';
+    if (redo) return resent(x) ? ['Đã nộp lại', 'secondary'] : ['Cần bổ sung', 'danger'];
+    return recShort(x.record_status);
   }
   function badge(v) { return '<span class="badge badge-' + v[1] + ' px-2 py-1">' + esc(v[0]) + '</span>'; }
 
@@ -108,7 +113,7 @@
     var sent = UI.card('Giấy tờ đã gửi', data.submissions.length ? '<div id="nvSent">' + data.submissions.map(function (x) {
       return '<div class="py-2 border-bottom"><div class="d-flex justify-content-between align-items-start"><div><div class="text-gray-800">' + esc(C.TYPES[x.type]) + '</div>' +
         '<div class="small text-gray-600 text-break">' + esc(x.file_name) + ' · ' + esc(UI.dateTime ? UI.dateTime(x.created_at) : x.created_at) + '</div></div>' + badge(subShort(x)) + '</div>' +
-        (x.note ? '<div class="small text-danger mt-1">' + UI.icon('exclamation-circle', 'mr-1') + esc(x.note) + '</div>' : '') + '</div>';
+        (x.note ? '<div class="small mt-1 ' + (subShort(x)[0] === 'Cần bổ sung' ? 'text-danger' : 'text-gray-500') + '">' + UI.icon('exclamation-circle', 'mr-1') + esc(x.note) + '</div>' : '') + '</div>';
     }).join('') + '</div>' : '<p class="small mb-0">Bạn chưa gửi giấy tờ nào.</p>');
 
     // Máy tính: cột trái giấy tờ, thông tin, kỹ năng; cột phải còn thiếu, gửi cập nhật, đã gửi. Điện thoại: một cột theo thứ tự đó.
