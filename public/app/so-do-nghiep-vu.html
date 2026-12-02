@@ -26,25 +26,31 @@
             </a>
         </div>
 
-        <!-- Chọn thử loại giấy tờ -->
-        <div class="card shadow-sm mb-4">
-            <div class="card-body py-3">
-                <div class="form-row align-items-center">
+        <!-- Bộ chọn tương tác + Thanh tiến độ trực tiếp -->
+        <div class="card shadow mb-4 border-primary">
+            <div class="card-body">
+                <div class="form-row align-items-end mb-3">
                     <div class="col-md-5 mb-2 mb-md-0">
-                        <label for="docPick" class="small font-weight-bold text-gray-700 mb-1">Thử chọn 1 loại giấy tờ để xem luồng đi:</label>
-                        <select id="docPick" class="custom-select custom-select-sm">
-                            <option value="main">Hợp đồng lao động / Hợp đồng thử việc</option>
-                            <option value="main">Phụ lục hợp đồng / Quyết định nhân sự / Thỏa thuận bảo mật</option>
-                            <option value="main">Sơ yếu lý lịch (CV) / Bằng cấp / Giấy khám sức khỏe</option>
-                            <option value="main">Quyết định chấm dứt hợp đồng (nghỉ việc)</option>
+                        <label for="docPick" class="small font-weight-bold text-primary mb-1">Chọn 1 loại giấy tờ để xem luồng duyệt thật:</label>
+                        <select id="docPick" class="custom-select">
+                            <option value="labor">Hợp đồng lao động / Hợp đồng thử việc</option>
+                            <option value="annex">Phụ lục hợp đồng / Quyết định nhân sự / Bảo mật</option>
+                            <option value="cv">Sơ yếu lý lịch (CV) / Bằng cấp / Giấy khám sức khỏe</option>
+                            <option value="termination">Quyết định chấm dứt hợp đồng (nghỉ việc)</option>
                             <option value="tp">Hồ sơ của chính Trưởng phòng</option>
-                            <option value="direct">Bản sao CCCD (trường hợp đang hỏi)</option>
-                            <option value="direct">Phiếu thông tin nhân viên</option>
+                            <option value="idcard" selected>Bản sao CCCD (trường hợp đang hỏi trên Zalo)</option>
+                            <option value="info">Phiếu thông tin nhân viên</option>
                         </select>
                     </div>
                     <div class="col-md-7">
-                        <div id="pickResult" class="alert alert-info small mb-0"></div>
+                        <div id="pickResult" class="alert alert-warning small mb-0 font-weight-bold"></div>
                     </div>
+                </div>
+
+                <!-- Thanh 4 bước thay đổi trực tiếp theo select -->
+                <div class="border rounded bg-light p-3">
+                    <div class="small font-weight-bold text-gray-700 mb-2" id="liveTitle">Đường đi của hồ sơ đang chọn:</div>
+                    <ol class="steps mb-0" id="liveStepper"></ol>
                 </div>
             </div>
         </div>
@@ -56,7 +62,7 @@
                     <span class="badge badge-primary mr-2">Luồng chính · 9 loại hồ sơ</span>
                     <span class="font-weight-bold text-gray-800">Hợp đồng, Phụ lục, CV, Bằng cấp, Giấy khám, Quyết định...</span>
                 </div>
-                <span class="badge badge-success mt-1 mt-sm-0">Đi đủ cả 4 bước</span>
+                <span class="badge badge-success mt-1 mt-sm-0" data-lane-badge="main">Đi đủ cả 4 bước</span>
             </div>
             <div class="card-body">
                 <div class="row">
@@ -99,7 +105,7 @@
                     <span class="badge badge-info mr-2">Chống tự duyệt</span>
                     <span class="font-weight-bold text-gray-800">Hồ sơ của chính Trưởng phòng</span>
                 </div>
-                <span class="small text-gray-600">Bỏ qua bước 2 để Trưởng phòng không tự duyệt mình</span>
+                <span class="small text-gray-600" data-lane-badge="tp">Bỏ qua bước 2 để Trưởng phòng không tự duyệt mình</span>
             </div>
             <div class="card-body">
                 <div class="row">
@@ -138,7 +144,7 @@
                     <span class="badge badge-warning mr-2">Chỉ 2 loại giấy tờ cá nhân</span>
                     <span class="font-weight-bold text-gray-800">Bản sao CCCD &amp; Phiếu thông tin nhân viên</span>
                 </div>
-                <span class="small font-weight-bold text-warning">HR xác nhận → Lưu kho thẳng</span>
+                <span class="small font-weight-bold text-warning" data-lane-badge="direct">HR xác nhận → Lưu kho thẳng</span>
             </div>
             <div class="card-body">
                 <div class="row">
@@ -175,7 +181,7 @@
         </div>
     </main>
 
-    <script src="assets/pages/workflow-diagram.js"></script>
+    <script src="assets/pages/workflow-diagram.js?v=2"></script>
 </body>
 
 </html>
