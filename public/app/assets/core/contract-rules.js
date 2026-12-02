@@ -361,6 +361,89 @@
     add('stored', 'info', 'NV-0039', 'Ngô Hải Nam', 'Kinh doanh', '', -36, null, { storedAt: ago(70) });
     // Nhân viên đã nghỉ việc (118A).
     add('stored', 'termination', 'NV-0041', 'Phan Gia Bảo', 'Kinh doanh', 'Nhân viên kinh doanh', -2, null, { storedAt: ago(10) });
+
+    // Mở rộng dữ liệu phong phú cho mọi phòng ban & mọi giai đoạn (duyệt, trả lại, lưu kho, sắp hết hạn, đã nghỉ).
+    var EXTRA_PEOPLE = [
+      ['NV-0051', 'Phạm Minh Quân', 'CNTT', 'Kỹ sư Backend', '1995-04-12', '0904 510 051', 'quan.pham@example.com', 'complete'],
+      ['NV-0052', 'Nguyễn Ngọc Linh', 'CNTT', 'Kỹ sư Frontend', '1997-08-22', '0904 510 052', 'linh.nguyen@example.com', 'complete'],
+      ['NV-0053', 'Trần Hoàng Phúc', 'CNTT', 'Chuyên viên DevOps', '1993-11-05', '0904 510 053', 'phuc.tran@example.com', 'soon'],
+      ['NV-0054', 'Vũ Thảo Nhi', 'Kinh doanh', 'Trưởng nhóm Kinh doanh', '1992-06-18', '0904 510 054', 'nhi.vu@example.com', 'complete'],
+      ['NV-0055', 'Lê Thành Đạt', 'Kinh doanh', 'Chuyên viên B2B', '1996-01-29', '0904 510 055', 'dat.le@example.com', 'complete'],
+      ['NV-0056', 'Bùi Thu Hương', 'Kinh doanh', 'Nhân viên CSKH', '1998-09-14', '0904 510 056', 'huong.bui@example.com', 'soon'],
+      ['NV-0057', 'Đặng Quang Huy', 'Kế toán', 'Kế toán tổng hợp', '1991-03-07', '0904 510 057', 'huy.dang@example.com', 'complete'],
+      ['NV-0058', 'Hoàng Thị Thanh Tâm', 'Kế toán', 'Kế toán thuế', '1994-12-25', '0904 510 058', 'tam.hoang@example.com', 'complete'],
+      ['NV-0059', 'Ngô Bảo Trâm', 'Kế toán', 'Chuyên viên kiểm soát', '1996-07-03', '0904 510 059', 'tram.ngo@example.com', 'partial'],
+      ['NV-0060', 'Phan Anh Khoa', 'Hành chính-HR', 'Chuyên viên C&B', '1994-02-19', '0904 510 060', 'khoa.phan@example.com', 'complete'],
+      ['NV-0061', 'Đỗ Khánh Huyền', 'Hành chính-HR', 'Chuyên viên Tuyển dụng', '1997-05-30', '0904 510 061', 'huyen.do@example.com', 'complete'],
+      ['NV-0062', 'Lý Gia Kiệt', 'CNTT', 'Chuyên viên QA', '1995-10-11', '0904 510 062', 'kiet.ly@example.com', 'left'],
+      ['NV-0063', 'Tô Hải Yến', 'Kinh doanh', 'Nhân viên Kinh doanh', '1998-03-17', '0904 510 063', 'yen.to@example.com', 'left'],
+      ['NV-0064', 'Trương Đức Mạnh', 'Kế toán', 'Kế toán công nợ', '1995-08-09', '0904 510 064', 'manh.truong@example.com', 'expired']
+    ];
+
+    EXTRA_PEOPLE.forEach(function (ep, idx) {
+      var code = ep[0], name = ep[1], dept = ep[2], title = ep[3], dob = ep[4], phone = ep[5], email = ep[6], mode = ep[7];
+      var baseStart = -400 - idx * 15;
+      var laborEnd = mode === 'soon' ? 14 : mode === 'expired' ? -20 : 330 + idx * 10;
+      contact(add('stored', 'cv', code, name, dept, title, baseStart, null), dob, phone, email);
+      add('stored', 'degree', code, name, dept, title, baseStart, null);
+      add('stored', 'trial', code, name, dept, title, baseStart + 5, baseStart + 65);
+      var lab = add('stored', 'labor', code, name, dept, title, mode === 'soon' ? -350 : baseStart + 66, laborEnd);
+      if (mode === 'complete' || mode === 'soon') {
+        add('stored', 'health', code, name, dept, title, -120, mode === 'expired' ? -10 : 245);
+        add('stored', 'idcard', code, name, dept, '', -1400, 4800, { storedAt: ago(120 + idx) });
+        add('stored', 'info', code, name, dept, '', baseStart + 70, null, { storedAt: ago(100 + idx) });
+        add('stored', 'nda', code, name, dept, title, baseStart + 66, null);
+        if (idx % 2 === 0) {
+          var anx = add('stored', 'annex', code, name, dept, title, -45, laborEnd);
+          anx.fields.parent = anx.doc.parent = lab.id;
+        }
+      } else if (mode === 'left') {
+        add('stored', 'idcard', code, name, dept, '', -1200, 4600, { storedAt: ago(90) });
+        add('stored', 'termination', code, name, dept, title, -15 - idx, null, { storedAt: ago(20) });
+      }
+    });
+
+    // Hồ sơ đang nằm ở các bước xử lý: review, returned, tp, gd, cancelled ở đủ 4 phòng ban.
+    var PIPELINE = [
+      ['review', 'labor', 'NV-0065', 'Nguyễn Tuấn Kiệt', 'CNTT', 'Kỹ sư dữ liệu', 5, 370, { flags: { salary: 'AI đọc chưa chắc' } }],
+      ['review', 'trial', 'NV-0066', 'Lê Phương Anh', 'Kinh doanh', 'Chuyên viên đối tác', 3, 63, { flags: { title: 'AI đọc chưa chắc' } }],
+      ['review', 'cv', 'NV-0067', 'Phạm Gia Linh', 'Kế toán', 'Kế toán viên', -2, null, { flags: { phone: 'AI đọc chưa chắc' } }],
+      ['review', 'degree', 'NV-0068', 'Võ Minh Trí', 'Hành chính-HR', 'Chuyên viên đào tạo', -30, null, {}],
+      ['review', 'idcard', 'NV-0059', 'Ngô Bảo Trâm', 'Kế toán', '', -900, 5000, {}],
+      ['review', 'info', 'NV-0059', 'Ngô Bảo Trâm', 'Kế toán', '', -1, null, {}],
+      ['returned', 'labor', 'NV-0069', 'Đoàn Thị Mỹ Duyên', 'CNTT', 'Lập trình viên', 7, 372, {
+        comments: [{ id: 1, field: 'title', who: 'Trưởng phòng', at: ago(5), version: 1, text: 'Cần ghi rõ cấp bậc Middle Developer.', replies: [] }]
+      }],
+      ['returned', 'trial', 'NV-0070', 'Huỳnh Tấn Phát', 'Kinh doanh', 'Nhân viên kinh doanh', 4, 64, {
+        comments: [{ id: 1, field: 'end', who: 'Giám đốc', at: ago(2), version: 1, text: 'Ngày kết thúc thử việc vượt quá 60 ngày.', replies: [] }]
+      }],
+      ['returned', 'decision', 'NV-0057', 'Đặng Quang Huy', 'Kế toán', 'Kế toán trưởng', 10, null, {
+        comments: [{ id: 1, field: 'no', who: 'Trưởng phòng', at: ago(6), version: 1, text: 'Kiểm tra lại số quyết định.', replies: [] }]
+      }],
+      ['tp', 'labor', 'NV-0065', 'Nguyễn Tuấn Kiệt', 'CNTT', 'Kỹ sư dữ liệu', 6, 371, {}],
+      ['tp', 'nda', 'NV-0052', 'Nguyễn Ngọc Linh', 'CNTT', 'Kỹ sư Frontend', 2, null, {}],
+      ['tp', 'trial', 'NV-0066', 'Lê Phương Anh', 'Kinh doanh', 'Chuyên viên đối tác', 5, 65, {}],
+      ['tp', 'decision', 'NV-0054', 'Vũ Thảo Nhi', 'Kinh doanh', 'Phó phòng Kinh doanh', 12, null, {}],
+      ['tp', 'labor', 'NV-0067', 'Phạm Gia Linh', 'Kế toán', 'Kế toán viên', 8, 373, {}],
+      ['tp', 'health', 'NV-0058', 'Hoàng Thị Thanh Tâm', 'Kế toán', 'Kế toán thuế', -4, 361, {}],
+      ['tp', 'labor', 'NV-0068', 'Võ Minh Trí', 'Hành chính-HR', 'Chuyên viên đào tạo', 9, 374, {}],
+      ['gd', 'labor', 'NV-0051', 'Phạm Minh Quân', 'CNTT', 'Trưởng nhóm Backend', 15, 745, { tpOk: ago(10) }],
+      ['gd', 'decision', 'NV-0055', 'Lê Thành Đạt', 'Kinh doanh', 'Trưởng nhóm B2B', 20, null, { tpOk: ago(7) }],
+      ['gd', 'nda', 'NV-0057', 'Đặng Quang Huy', 'Kế toán', 'Kế toán tổng hợp', 1, null, { tpOk: ago(5) }],
+      ['gd', 'labor', 'NV-0060', 'Phan Anh Khoa', 'Hành chính-HR', 'Chuyên viên C&B', 14, 744, { tpOk: ago(4) }],
+      ['gd', 'trial', 'NV-0007', 'Đoàn Minh Khang', 'CNTT', 'Trưởng phòng CNTT', 18, 78, { self: true }],
+      ['gd', 'termination', 'NV-0064', 'Trương Đức Mạnh', 'Kế toán', 'Kế toán công nợ', 12, null, { tpOk: ago(3) }],
+      ['cancelled', 'trial', 'NV-0069', 'Đoàn Thị Mỹ Duyên', 'CNTT', 'Lập trình viên', -40, 20, {}],
+      ['cancelled', 'labor', 'NV-0070', 'Huỳnh Tấn Phát', 'Kinh doanh', 'Nhân viên kinh doanh', -35, 330, {}]
+    ];
+
+    PIPELINE.forEach(function (row) {
+      var rec = add(row[0], row[1], row[2], row[3], row[4], row[5], row[6], row[7], row[8]);
+      if (row[1] === 'cv') {
+        contact(rec, '1997-04-15', '0918 222 333', row[2].toLowerCase() + '@example.com');
+      }
+    });
+
     return list;
   }
 
