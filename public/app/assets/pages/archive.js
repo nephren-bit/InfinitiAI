@@ -77,6 +77,10 @@
         : disp.status === 'rejected' ? '<div class="small text-secondary mt-1">Từ chối tiêu hủy</div>' : '') : '';
       var dispBtn = due && due[k.id] && s.role === 'hr' && (!disp || disp.status === 'rejected')
         ? ' <button type="button" class="btn btn-sm btn-outline-danger mt-1" data-dispose="' + k.id + '">Đề xuất tiêu hủy</button>' : '';
+      // 168B: đã duyệt mà lần xóa file trước bị lỗi thì HR, Giám đốc bấm làm lại.
+      if (disp && disp.status === 'approved' && (s.role === 'hr' || s.role === 'gd')) {
+        dispBtn += ' <button type="button" class="btn btn-sm btn-danger mt-1" data-purge="' + k.id + '">Xóa file</button>';
+      }
       return [
         '<b class="text-gray-800">' + esc(C.TYPES[f.type]) + '</b><div class="small">' + esc(f.no) + (f.parent ? ' · gốc ' + esc(C.text(s, 'parent', f.parent)) : '') + '</div>',
         esc(f.name) + '<div class="small">' + esc(f.code) + '</div>',
@@ -354,6 +358,14 @@
         app.refresh();
         UI.toast('Đã gửi đề xuất tiêu hủy hồ sơ ' + disposeTarget + ' tới Giám đốc.');
       }).catch(function (e) { UI.toast(Backend.message(e), 'danger'); });
+    })
+    .on('click', '[data-purge]', function () {
+      var id = $(this).data('purge');
+      $(this).prop('disabled', true).text('Đang xóa…');
+      Backend.purgeRecord(id).then(function (r) {
+        app.refresh();
+        UI.toast('Đã tiêu hủy hồ sơ ' + id + ': xóa ' + ((r && r.removed) || 0) + ' file.');
+      }).catch(function (e) { app.refresh(); UI.toast('Chưa xóa được file ' + id + ': ' + Backend.message(e), 'danger'); });
     })
     .on('click', '#saveRetention', function () {
       var years = {}, bad = false;

@@ -1,7 +1,6 @@
 node_modules
 .vercel
 .env*
-.agents/
 
 # Không đưa lên GitHub
 public/app/screenshots.rar
@@ -10,3 +9,7 @@ tools/out/
 supabase/.temp/
 supabase/.branches/
 *.log
+
+# Ảnh chụp cũ ở đường dẫn trước khi chuyển sang public/ (giữ trên máy, không đưa lên GitHub)
+app/screenshots.rar
+app/screenshots/

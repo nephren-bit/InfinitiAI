@@ -39,7 +39,7 @@
         ['Phòng ban', k.fields.dept],
         ['Lý do HR đề xuất', d.reason || '—']
       ].map(function (r) { return '<dt class="col-sm-4">' + r[0] + '</dt><dd class="col-sm-8 text-break">' + esc(r[1]) + '</dd>'; }).join('') + '</dl>' +
-        '<div class="alert alert-danger small">Duyệt tiêu hủy sẽ đánh dấu hồ sơ đủ điều kiện xóa file vật lý qua Edge Function.</div>';
+        '<div class="alert alert-danger small">Duyệt tiêu hủy sẽ <b>xóa vĩnh viễn</b> mọi file của hồ sơ này (file gốc và bản xem, cả các phiên bản cũ). Không khôi phục được.</div>';
     } else {
       var u = Store.account(s, id), p = u.pending;
       body = '<dl class="row">' + [
@@ -85,10 +85,18 @@
       var text = { approve: 'Đã duyệt ', reject: 'Đã từ chối ' }[act] + current.kind.toLowerCase() + ' · ' + current.id;
       key = null;
       if (current.type === 'disposal') {
+        $('#actions button').prop('disabled', true);
         Backend.decideDisposal(current.id, ok, reason).then(function () {
-          app.refresh();
-          UI.toast(text);
-        }).catch(function (e) { UI.toast(Backend.message(e), 'danger'); });
+          if (!ok) { app.refresh(); UI.toast(text); return; }
+          // 168B: duyệt xong thì xóa file thật ngay. Lỗi thì hồ sơ vẫn ở "Đã duyệt tiêu hủy", bấm "Xóa file" ở Kho để làm lại.
+          return Backend.purgeRecord(current.id).then(function (r) {
+            app.refresh();
+            UI.toast(text + ': đã xóa ' + ((r && r.removed) || 0) + ' file');
+          }, function (e) {
+            app.refresh();
+            UI.toast('Đã duyệt tiêu hủy ' + current.id + ' nhưng chưa xóa được file: ' + Backend.message(e) + '. Thử lại bằng nút "Xóa file" ở Kho hồ sơ.', 'danger');
+          });
+        }).catch(function (e) { app.refresh(); UI.toast(Backend.message(e), 'danger'); });
         return;
       }
       app.commit(text, function (now) {

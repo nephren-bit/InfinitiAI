@@ -34,6 +34,16 @@ Chạy thêm trong SQL Editor, theo thứ tự (chạy lại nhiều lần khôn
 
 Sau đó chạy `npm run seed:upload` để tải ảnh của các hồ sơ mẫu mới (file đã có thì bỏ qua).
 
+### Edge Function xóa file khi tiêu hủy (167B, 168B)
+
+Giám đốc duyệt tiêu hủy thì app gọi hàm `dispose-record` để xóa mọi file của hồ sơ (cả phiên bản cũ) rồi chuyển hồ sơ sang "Đã hủy". Lỗi thì ở Kho có nút "Xóa file" để làm lại. Deploy một lần (cần Supabase CLI, đăng nhập bằng `supabase login`):
+
+```
+supabase functions deploy dispose-record --project-ref <project ref>
+```
+
+Hàm dùng khóa service_role do Supabase tự cấp trong môi trường Edge Function; không đặt khóa này vào code hay `config.js`. Danh sách trang được gọi hàm nằm ở `ORIGINS` trong `supabase/functions/dispose-record/index.ts`.
+
 ## 2. Đưa lên Vercel
 
 Deploy thư mục `public/` dưới dạng trang tĩnh (`vercel.json` đã đặt `"outputDirectory": "public"`), không có bước build.
@@ -46,7 +56,7 @@ Sau khi có link Vercel, vào Supabase **Authentication → URL Configuration**,
 Cần Docker Desktop đang chạy.
 
 ```
-npx supabase@2 start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,mailpit,postgres-meta
+npx supabase@2 start -x studio,imgproxy,logflare,vector,supavisor,realtime,mailpit,postgres-meta   # giữ edge-runtime để chạy dispose-record
 npx supabase@2 db reset
 npm run seed:upload
 npm run dev                  # mở http://127.0.0.1:5500/app/
@@ -54,20 +64,6 @@ npm run test:e2e             # test toàn bộ luồng trên Chrome
 ```
 
 Khi chạy trên máy, `config.js` phải trỏ về `http://127.0.0.1:54321`, kèm anon key cục bộ lấy bằng `npx supabase@2 status`.
-
-## 4. Triển khai lên VPS riêng (Nginx + Certbot, Zero-Downtime)
-
-Phù hợp cho VPS đã chạy nhiều hệ thống khác trên Nginx:
-1. Đồng bộ thư mục `public/` lên `/var/www/infiniti-ai/public`.
-2. Cài snippet `deploy/nginx/infiniti-ai-security-headers.conf` vào `/etc/nginx/snippets/` và vhost `deploy/nginx/infiniti-ai.xyz.conf` vào `/etc/nginx/sites-available/infiniti-ai.xyz.conf`, tạo symlink trong `/etc/nginx/sites-enabled/`.
-3. Kiểm tra `nginx -t` rồi dùng `systemctl reload nginx` (không dùng `restart`, không đặt `default_server`).
-4. Khi DNS `infiniti-ai.xyz` phân giải đúng IP VPS, cấp chứng chỉ SSL bằng webroot:
-   ```bash
-   certbot certonly --webroot -w /var/www/certbot -d infiniti-ai.xyz -d www.infiniti-ai.xyz
-   ```
-   rồi chuyển vhost sang `deploy/nginx/infiniti-ai.xyz.ssl.conf`, chạy `nginx -t && systemctl reload nginx`.
-5. Trong Supabase **Authentication → URL Configuration**, đặt **Site URL** = `https://infiniti-ai.xyz` và thêm `https://infiniti-ai.xyz/**` vào **Redirect URLs**.
-6. **Rollback nhanh nếu cần:** xóa symlink `/etc/nginx/sites-enabled/infiniti-ai.xyz.conf && nginx -t && systemctl reload nginx`.
 
 ## Những gì đã chạy thật
 

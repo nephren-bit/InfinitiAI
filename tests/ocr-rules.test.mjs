@@ -85,7 +85,7 @@ test('Contracts.validate enforces required fields, formats, duplicates, and anne
   assert.match(Contracts.validate(s, badSalary, badSalary.fields), /Mức lương/);
 });
 
-test('OCR.extract handles annex, nda, decision, and flags low confidence (< 70%)', () => {
+test('OCR.extract handles annex, nda, decision, and flags low confidence (< 80%)', () => {
   const s = Store.seed();
   const storedLabor = s.contracts.find(k => k.status === 'stored' && k.fields.type === 'labor');
 

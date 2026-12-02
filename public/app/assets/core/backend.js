@@ -276,6 +276,17 @@
   function decideDisposal(id, approve, note) {
     return db.rpc('decide_disposal', { p_id: id, p_approve: !!approve, p_note: note || '' }).then(check).then(load);
   }
+  // 168B: xóa file vật lý của hồ sơ đã duyệt tiêu hủy qua Edge Function dispose-record (chỉ HR, Giám đốc).
+  function purgeRecord(id) {
+    return db.functions.invoke('dispose-record', { body: { recordId: id } }).then(function (r) {
+      if (!r.error) return r.data;
+      // Lấy lý do máy chủ trả về thay cho câu báo lỗi chung của thư viện.
+      var res = r.error.context;
+      return (res && res.json ? res.json().catch(function () { return {}; }) : Promise.resolve({})).then(function (b) {
+        throw new Error(b.error || r.error.message);
+      });
+    }).then(function (data) { return load().then(function () { return data; }); });
+  }
   function resetPassword(email) {
     return db.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/app/dang-nhap.html' }).then(function (r) {
       if (r.error) throw r.error;
@@ -355,7 +366,7 @@
     db: db, boot: boot, login: login, activate: activate, logout: logout, flush: flush, reload: load,
     fileUrl: fileUrl, upload: upload, removeFile: removeFile, nextCode: nextCode, nextRecordId: nextRecordId, nextAccountId: nextAccountId,
     fetchRecordsPage: fetchRecordsPage, dashboardSummary: dashboardSummary, mergeSkills: mergeSkills,
-    requestDisposal: requestDisposal, decideDisposal: decideDisposal, resetPassword: resetPassword,
+    requestDisposal: requestDisposal, decideDisposal: decideDisposal, purgeRecord: purgeRecord, resetPassword: resetPassword,
     audit: audit, message: message, stamp: stamp, saveFile: saveBlob, lib: lib,
     me: function () { return me; },
     onFail: function (fn) { onFail = fn; }
