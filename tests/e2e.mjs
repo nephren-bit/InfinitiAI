@@ -330,6 +330,18 @@ try {
   ok('Kho: lọc kỹ năng ra danh sách người trước, chưa liệt kê hồ sơ', /NV-0012/.test(await text('#store')) && (await c.ev("document.querySelectorAll('#store [data-match]').length")) > 0 && (await c.ev("!document.querySelector('#store [data-skrecords]')")), await text('#crumbs'));
   await click('[data-skopen="NV-0012"]');
   ok('Kho: bấm tên thì hiện hồ sơ của người đó ngay bên dưới', await c.ev("(() => { const b = document.querySelector('[data-skrecords=\"NV-0012\"]'); return !!b && b.querySelectorAll('tbody tr').length > 3 && /NV-0012/.test(b.innerText) && !/NV-0039/.test(b.innerText); })()"));
+  // Từ kết quả lọc kỹ năng mở hồ sơ, rồi quay lại đúng kết quả (người đang mở vẫn mở).
+  await c.ev("document.querySelector('[data-skrecords=\"NV-0012\"] a[href*=\"chi-tiet-hop-dong\"]').click()");
+  await wait("/chi-tiet-hop-dong/.test(location.pathname) && !!document.querySelector('.btn-light.border')");
+  ok('Kho: hồ sơ mở từ kết quả lọc kỹ năng có nút Về kết quả lọc kỹ năng', /Về kết quả lọc kỹ năng/.test(await text('#main')));
+  await c.ev("[...document.querySelectorAll('a')].find(a => /Về kết quả lọc kỹ năng/.test(a.innerText)).click()");
+  await wait("/kho-hop-dong/.test(location.pathname) && !!document.querySelector('[data-skrecords]')");
+  ok('Kho: quay lại đúng kết quả, vẫn lọc Excel và NV-0012 vẫn mở', /Excel/.test(await text('#crumbs')) && await c.ev("!!document.querySelector('[data-skrecords=\"NV-0012\"]')"));
+  await c.ev("document.querySelector('[data-skrecords=\"NV-0012\"] a#openProfile, [data-skrecords=\"NV-0012\"] a[href*=\"ho-so-nhan-vien\"]').click()");
+  await wait("/ho-so-nhan-vien/.test(location.pathname) && !!document.querySelector('#backLink')");
+  ok('Kho: trang cá nhân mở từ kết quả lọc có nút quay lại kết quả', /Về kết quả lọc kỹ năng/.test(await text('#backLink')) && /skills=/.test(await c.ev("document.querySelector('#backLink').getAttribute('href')")));
+  await click('#backLink');
+  await wait("/kho-hop-dong/.test(location.pathname) && !!document.querySelector('#storeSkill')");
   ok('Kho: đang lọc kỹ năng thì ẩn ô tìm, bộ lọc khác và xuất Excel', await c.ev("!document.querySelector('#filters') && !document.querySelector('#exportXlsx') && !document.querySelector('#storeSearch')"));
   await c.ev("document.querySelector('[data-skill-rm]').click()");
   await sleep(500);

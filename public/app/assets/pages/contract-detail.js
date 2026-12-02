@@ -5,6 +5,8 @@
 
   var esc = UI.esc, icon = UI.icon, button = UI.button, C = Contracts;
   var q = new URLSearchParams(location.search), id = q.get('id'), fromStore = q.get('from') === 'kho';
+  // Quay lại kết quả lọc kỹ năng trong Kho nếu được mở từ đó; chỉ nhận đường dẫn tới Kho của app.
+  var backTo = /^kho-hop-dong\.html\?skills=[^#<>"']*$/.test(q.get('back') || '') ? q.get('back') : '';
   var view = '', s, k, app, draft = null, draftOf = '', guess = null;
   var SKILL_TYPES = ['cv', 'degree'];
 
@@ -297,10 +299,10 @@
       return;
     }
     if (draftOf !== k.id + ':' + k.version + ':' + k.status) { draft = (k.skills || []).slice(); draftOf = k.id + ':' + k.version + ':' + k.status; guess = null; }
-    var act = actions(), back = fromStore ? 'kho-hop-dong.html?by=person&amp;a=' + encodeURIComponent(k.fields.code) : 'hop-dong.html';
+    var act = actions(), back = backTo ? esc(backTo) : fromStore ? 'kho-hop-dong.html?by=person&amp;a=' + encodeURIComponent(k.fields.code) : 'hop-dong.html';
 
     $('#main').html(
-      UI.head('Chi tiết hồ sơ nhân viên', '<a class="btn btn-sm btn-light border" href="' + back + '">' + icon('arrow-left', 'mr-1') + (fromStore ? 'Về kho' : 'Về Hồ sơ nhân viên') + '</a>') +
+      UI.head('Chi tiết hồ sơ nhân viên', '<a class="btn btn-sm btn-light border" href="' + back + '">' + icon('arrow-left', 'mr-1') + (backTo ? 'Về kết quả lọc kỹ năng' : fromStore ? 'Về kho' : 'Về Hồ sơ nhân viên') + '</a>') +
       '<div class="card shadow mb-4"><div class="card-body"><div class="row align-items-center"><div class="col-xl-5 mb-3 mb-xl-0">' +
         '<div class="text-xs font-weight-bold text-primary text-uppercase mb-1">' + k.id + ' · v' + k.version + '</div>' +
         '<h2 class="h4 font-weight-bold text-gray-800 text-break">' + esc(C.TYPES[k.fields.type]) + '</h2>' +

@@ -3,7 +3,10 @@
   'use strict';
 
   var esc = UI.esc, icon = UI.icon, C = Contracts;
-  var code = new URLSearchParams(location.search).get('code') || '';
+  var q = new URLSearchParams(location.search), code = q.get('code') || '';
+  // Quay lại kết quả lọc kỹ năng trong Kho nếu được mở từ đó; chỉ nhận đường dẫn tới Kho của app.
+  var backTo = /^kho-hop-dong\.html\?skills=[^#<>"']*$/.test(q.get('back') || '') ? q.get('back') : '';
+  var backArg = backTo ? '&amp;back=' + encodeURIComponent(backTo) : '';
 
   function info(rows) {
     return '<dl class="row mb-0">' + rows.map(function (r) {
@@ -11,7 +14,7 @@
     }).join('') + '</dl>';
   }
 
-  function link(k) { return 'chi-tiet-hop-dong.html?id=' + k.id + '&amp;from=kho'; }
+  function link(k) { return 'chi-tiet-hop-dong.html?id=' + k.id + '&amp;from=kho' + backArg; }
 
   function render(s) {
     if (s.role === 'admin') {
@@ -98,7 +101,7 @@
         '<div class="input-group-append"><button type="button" class="btn btn-primary" id="inviteBtn">' + icon('paper-plane', 'mr-1') + 'Mời</button></div></div>') + '</div>');
 
     $('#main').html(
-      UI.head('Hồ sơ cá nhân', '<a class="btn btn-sm btn-light border" href="kho-hop-dong.html?by=person&amp;a=' + encodeURIComponent(p.code) + '">' + icon('arrow-left', 'mr-1') + 'Về kho</a>') +
+      UI.head('Hồ sơ cá nhân', '<a class="btn btn-sm btn-light border" id="backLink" href="' + (backTo ? esc(backTo) : 'kho-hop-dong.html?by=person&amp;a=' + encodeURIComponent(p.code)) + '">' + icon('arrow-left', 'mr-1') + (backTo ? 'Về kết quả lọc kỹ năng' : 'Về kho') + '</a>') +
       '<div class="row"><div class="col-lg-6">' + UI.card('Thông tin cơ bản', basic) + money + portal + '</div>' +
         '<div class="col-lg-6">' + UI.card('Thông tin liên hệ', contact) + UI.card('Liên hệ khẩn cấp, địa chỉ', '<div id="sosInfo">' + sos + '</div>') +
           UI.card('Cảnh báo', warn ? '<ul class="list-group list-group-flush" id="warnings">' + warn + '</ul>' : '<p class="mb-0 text-success" id="warnings">' + icon('check-circle', 'mr-1') + 'Đủ giấy tờ, không có hồ sơ sắp hết hạn.</p>') +

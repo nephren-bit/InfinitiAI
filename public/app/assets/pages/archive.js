@@ -18,7 +18,19 @@
   // Bộ lọc kết hợp (117A).
   var flt = { dept: '', type: '', status: '', from: '', to: '' };
   // Lọc theo kỹ năng: các kỹ năng đã chọn và chữ đang gõ.
-  var skillPick = [], skillText = '', skillOpen = {};
+  // Bộ lọc kỹ năng nằm trên đường dẫn (?skills=Excel|SQL&open=NV-0012) để từ hồ sơ quay lại đúng kết quả.
+  var skillPick = (q.get('skills') || '').split('|').filter(Boolean), skillText = '', skillOpen = {};
+  (q.get('open') || '').split('|').filter(Boolean).forEach(function (c) { skillOpen[c] = true; });
+
+  function skillUrl() {
+    var open = Object.keys(skillOpen).filter(function (c) { return skillOpen[c]; });
+    return 'kho-hop-dong.html?skills=' + encodeURIComponent(skillPick.join('|')) + (open.length ? '&open=' + encodeURIComponent(open.join('|')) : '');
+  }
+  function syncUrl() {
+    try { window.history.replaceState(null, '', skillPick.length ? skillUrl() : url(by, a, b)); } catch (_e) { /* trình duyệt chặn */ }
+  }
+  // Liên kết từ kết quả lọc kỹ năng mang theo đường quay lại.
+  function backParam() { return skillPick.length ? '&amp;back=' + encodeURIComponent(skillUrl()) : ''; }
   var STATUS = ['Hiệu lực', 'Sắp hết hạn', 'Hết hạn', 'Chưa hiệu lực', 'Lưu trữ', 'Đã chấm dứt'];
 
   var VIEWS = { dept: ['Theo phòng ban', 'building'], type: ['Theo loại hồ sơ', 'file-alt'], person: ['Theo người', 'user'] };
@@ -90,7 +102,7 @@
         esc(f.name) + '<div class="small">' + esc(f.code) + '</div>',
         esc(f.dept), period(f),
         '<span class="badge badge-' + v[1] + '">' + v[0] + '</span>' + (due && due[k.id] ? '<div class="small text-danger mt-1">Đến hạn tiêu hủy ' + C.date(due[k.id]) + '</div>' : '') + dispNote,
-        '<a class="btn btn-sm btn-outline-primary" href="chi-tiet-hop-dong.html?id=' + k.id + '&amp;from=kho">Xem</a>' + dispBtn];
+        '<a class="btn btn-sm btn-outline-primary" href="chi-tiet-hop-dong.html?id=' + k.id + '&amp;from=kho' + backParam() + '">Xem</a>' + dispBtn];
     }), 'Chưa có hồ sơ.');
   }
 
@@ -159,7 +171,7 @@
             '<div><b class="mr-2" data-match="' + m.have.length + '">Khớp ' + m.have.length + '/' + m.total + '</b>' +
               m.have.map(function (n) { return '<span class="skill-chip">' + esc(n) + '</span>'; }).join('') + '</div></div></button>' +
           (open ? '<div class="mt-2" data-skrecords="' + esc(code) + '">' + table(own) +
-            '<a class="btn btn-sm btn-outline-primary mt-2" href="' + esc(C.profileUrl(code)) + '">' + UI.icon('user', 'mr-1') + 'Xem trang cá nhân</a></div>' : '') +
+            '<a class="btn btn-sm btn-outline-primary mt-2" href="' + esc(C.profileUrl(code)) + backParam() + '">' + UI.icon('user', 'mr-1') + 'Xem trang cá nhân</a></div>' : '') +
           '</div>';
       }).join('') + '</div>';
   }
@@ -245,6 +257,7 @@
   }
 
   function draw() {
+    syncUrl();
     var list = current();
     $('#crumbs').html(crumbs() + ' <span class="text-gray-600 font-weight-normal">· <span id="storeCount">' + list.length + '</span> hồ sơ</span>');
     var p = pools();
