@@ -103,7 +103,7 @@
       // 162C: khung xem trước bên phải bảng, vừa khít chiều cao màn hình; bấm ảnh để phóng to theo chiều rộng.
       return '<div class="preview-side"><h3 class="h6 font-weight-bold mb-1" id="copyTitle">' + esc(cur.file.name) + ' · ' +
           (restricted ? esc(C.TYPES[cur.type]) + ' · chỉ HR và Giám đốc xem' : 'Bản lưu · HR, Trưởng phòng, Giám đốc xem') + '</h3><p class="small mb-2">' +
-          (restricted ? 'Trưởng phòng không thấy ảnh, chỉ thấy các ô không mật trên form. HR xác nhận form là lưu kho, không qua duyệt.' : 'Không che nội dung. File gốc vào kho khóa.') +
+          (restricted ? 'Trưởng phòng không thấy ảnh, chỉ thấy các ô không mật trên form.' + (C.direct(cur.type) ? ' HR xác nhận form là lưu kho, không qua duyệt.' : '') : 'Không che nội dung. File gốc vào kho khóa.') +
           (cur.result.skipped ? ' File dài hơn 4 trang, chỉ đọc 4 trang đầu.' : '') + ' Bấm ảnh để phóng to hoặc thu lại.</p>' +
         '<div class="doc-fit" id="previewBox" role="button" tabindex="0" aria-label="Phóng to hoặc thu nhỏ ảnh xem trước"><div class="ocr-stage"><img src="' + cur.view.url + '" alt="Xem trước ' + esc(cur.file.name) + '"></div></div></div>';
     })() : '';

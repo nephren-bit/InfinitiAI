@@ -110,6 +110,7 @@
     var selfAt = (contact && contact.selfAt) || (info && info.selfAt);
     var me2 = UI.card('Thông tin của tôi', (editing ? '' : '<div class="text-right mb-2"><button type="button" class="btn btn-sm btn-outline-primary" id="nvEdit">' + UI.icon('pen', 'mr-1') + 'Sửa thông tin liên hệ</button></div>') +
       (editing ? editForm() + '<hr>' : '') + '<div id="nvInfo">' +
+      row('Sức khỏe', p && p.health ? (p.health.fit || 'Chưa ghi kết luận') + (p.health.end ? ' · hạn đến ' + C.date(p.health.end) : '') : 'Chưa có giấy khám') +
       row('Ngày sinh', contact && C.date(contact.dob)) + row('Số điện thoại', contact && contact.phone) + row('Email', contact && contact.email) +
       row('Mức lương', p && p.salary ? p.salary.value + ' đồng/tháng' : '') +
       row('Ngân hàng', info && info.bank) + row('Số tài khoản', info && info.account) + row('Chủ tài khoản', info && info.holder) +

@@ -35,7 +35,9 @@
   // Bản xem trong app theo loại: [khóa trong files, kho file, tên bản, chỉ HR và Giám đốc xem].
   var COPY = {
     idcard: ['cccd', 'ban-cccd', 'bản sao CCCD', true],
-    info: ['phieu', 'ban-phieu', 'phiếu thông tin', true]
+    info: ['phieu', 'ban-phieu', 'phiếu thông tin', true],
+    // 212A: ảnh giấy khám sức khỏe chỉ HR và Giám đốc; vẫn ở kho bản lưu, máy chủ chặn Trưởng phòng theo loại hồ sơ.
+    health: ['luu', 'ban-luu', 'giấy khám sức khỏe', true]
   };
   var COPY_DEFAULT = ['luu', 'ban-luu', 'bản lưu', false];
 
@@ -61,8 +63,11 @@
     ['bank', 'Ngân hàng'], ['account', 'Số tài khoản'], ['holder', 'Chủ tài khoản'],
     ['taxid', 'Đã dùng CCCD làm mã số thuế, mã BHXH'], ['clinic', 'Nơi khám chữa bệnh ban đầu'], ['deps', 'Số người phụ thuộc'],
     ['sos_name', 'Người liên hệ khẩn cấp'], ['sos_rel', 'Quan hệ'], ['sos_phone', 'SĐT người liên hệ khẩn cấp'],
-    ['home', 'Địa chỉ thường trú'], ['addr', 'Chỗ ở hiện tại']
+    ['home', 'Địa chỉ thường trú'], ['addr', 'Chỗ ở hiện tại'],
+    ['fit', 'Kết luận sức khỏe']
   ];
+  // 214A: chỉ lưu kết luận đủ / không đủ sức khỏe, không lưu bệnh lý.
+  var FIT = ['Đủ sức khỏe', 'Không đủ sức khỏe'];
   var CV_ONLY = ['dob', 'phone', 'email'];
   var INFO_ONLY = ['bank', 'account', 'holder', 'taxid', 'clinic', 'deps', 'sos_name', 'sos_rel', 'sos_phone', 'home', 'addr'];
   // Ô mật: chỉ HR và Giám đốc (108B, 109A). Máy chủ cất ở bảng records_secret.
@@ -92,6 +97,7 @@
     if (CV_ONLY.indexOf(key) >= 0) return type === 'cv';
     if (INFO_ONLY.indexOf(key) >= 0) return type === 'info';
     if (key === 'salary') return PAID.indexOf(type) >= 0;
+    if (key === 'fit') return type === 'health';
     // Bản sao CCCD và phiếu thông tin không có số văn bản và chức danh.
     if (direct(type) && (key === 'no' || key === 'title')) return false;
     if (key === 'parent') return type === 'annex';
@@ -103,7 +109,7 @@
   function need(type, key) {
     if (!uses(type, key)) return false;
     if (['no', 'code', 'name', 'dept', 'title', 'start'].indexOf(key) >= 0) return true;
-    return (key === 'end' && type === 'trial') || (key === 'parent' && type === 'annex');
+    return (key === 'end' && (type === 'trial' || type === 'health')) || (key === 'parent' && type === 'annex') || (key === 'fit' && type === 'health');
   }
 
   function direct(type) { return DIRECT.indexOf(type) >= 0; }
@@ -188,6 +194,7 @@
     if (f.account && !/^\d{6,20}$/.test(f.account)) return 'Số tài khoản chỉ gồm 6 đến 20 chữ số.';
     if (f.sos_phone && !/^[0-9 +.]{8,15}$/.test(f.sos_phone)) return 'Số điện thoại người liên hệ không đúng dạng.';
     if (f.deps && !/^\d{1,2}$/.test(f.deps)) return 'Số người phụ thuộc là số từ 0 đến 99.';
+    if (f.type === 'health' && FIT.indexOf(f.fit) < 0) return 'Chọn kết luận sức khỏe: đủ hoặc không đủ sức khỏe.';
 
     var others = s.contracts.filter(function (o) { return o.id !== k.id && o.status !== 'cancelled'; });
     if (f.no && others.some(function (o) { return plain(o.fields.no) === plain(f.no); })) return 'Số văn bản đã tồn tại.';
@@ -474,6 +481,9 @@
     }).map(function (r) { return r[1]; });
     // 118A: đã nghỉ việc thì không còn báo thiếu giấy tờ, hết hạn, sắp hết hạn.
     var left = leftAt(s, code), gone = !!left && left <= today;
+    // 213A: giấy khám sức khỏe không bắt buộc khi nhận hồ sơ, nhưng quá 30 ngày từ ngày vào làm mà chưa có thì báo cần bổ sung.
+    var joined = contracts.length ? contracts[0].fields.start : '';
+    if (!health && joined && addDays(joined, HEALTH_GRACE) < today) missing.push('Giấy khám sức khỏe (quá ' + HEALTH_GRACE + ' ngày từ ngày vào làm)');
 
     // 207A–209A: lần nhân viên tự sửa mới nhất đè lên CV / phiếu thông tin nếu mới hơn ngày lưu kho của chúng.
     var self = selfEdit(s, code), stamp = function (k) { return k ? k.storedAt || k.at || '' : ''; };
@@ -496,8 +506,28 @@
       salary: paid ? { value: paid.fields.salary, from: paid.id } : null,
       records: all, missing: gone ? [] : missing,
       expired: !gone && health && health.fields.end && health.fields.end < today ? health : null,
+      // 214A: Trưởng phòng chỉ thấy kết luận và thời hạn, không thấy ảnh giấy khám.
+      health: health ? { id: health.id, fit: health.fields.fit || '', start: health.fields.start, end: health.fields.end } : null,
       soon: gone ? [] : all.filter(soon)
     };
+  }
+
+  var HEALTH_GRACE = 30;
+  function addDays(iso, n) { var d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+
+  // 215A: giấy khám sức khỏe mới nhất của người đang làm đã hết hạn hoặc hết hạn trong 30 ngày tới.
+  function healthDue(s) {
+    var latest = {};
+    s.contracts.forEach(function (k) {
+      if (k.status !== 'stored' || k.fields.type !== 'health') return;
+      var o = latest[k.fields.code];
+      if (!o || (k.fields.start || '') > (o.fields.start || '')) latest[k.fields.code] = k;
+    });
+    var today = day(), gone = leftCodes(s);
+    return Object.keys(latest).map(function (c) { return latest[c]; }).filter(function (k) {
+      return k.fields.end && k.fields.end <= day(30) && !gone[k.fields.code];
+    }).map(function (k) { return { k: k, expired: k.fields.end < today }; })
+      .sort(function (a, b) { return a.k.fields.end.localeCompare(b.k.fields.end); });
   }
 
   // Ô nhân viên được tự sửa (207A) và lần tự sửa mới nhất của một người.
@@ -537,6 +567,10 @@
       return kind ? { kind: kind, text: k.id + ' · ' + k.fields.name, url: 'chi-tiet-hop-dong.html?id=' + k.id } : null;
     }).filter(Boolean);
     if (s.role !== 'hr') return out;
+    out = out.concat(healthDue(s).map(function (h) {
+      return { kind: h.expired ? 'Giấy khám sức khỏe đã hết hạn' : 'Giấy khám sức khỏe sắp hết hạn',
+        text: h.k.fields.code + ' · ' + h.k.fields.name + ' · hạn ' + date(h.k.fields.end), url: profileUrl(h.k.fields.code) };
+    }));
     // 208A: HR được báo khi nhân viên tự sửa thông tin (7 ngày gần nhất, chưa mở hồ sơ cá nhân người đó), xếp đầu danh sách.
     var since = new Date(Date.now() - 7 * 864e5).toISOString(), seen = s.seenEdits || [];
     return (s.selfEdits || []).filter(function (e) { return e.created_at >= since && seen.indexOf(e.id) < 0; })
@@ -547,7 +581,7 @@
   }
 
   window.Contracts = {
-    TYPES: TYPES, STATUS: STATUS, STEPS: STEPS, FIELDS: FIELDS, PAID: PAID, REQUIRED: REQUIRED, SECRET: SECRET,
+    TYPES: TYPES, STATUS: STATUS, STEPS: STEPS, FIELDS: FIELDS, PAID: PAID, REQUIRED: REQUIRED, FIT: FIT, HEALTH_GRACE: HEALTH_GRACE, healthDue: healthDue, SECRET: SECRET,
     need: need, direct: direct, label: label, copyOf: copyOf, secret: secret,
     day: day, date: date, plain: plain, text: text, find: find, ofCandidate: ofCandidate, canView: canView, uses: uses, hidden: hidden,
     undated: undated, clean: clean, owner: owner, hasHead: hasHead, route: route, parents: parents, validate: validate, validity: validity,

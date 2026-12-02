@@ -31,7 +31,10 @@
     var basic = info([
       ['Họ tên', esc(p.name), 'name'], ['Mã nhân viên', esc(p.code), 'code'], ['Phòng ban', esc(p.dept), 'dept'],
       ['Chức danh hiện tại', esc(p.title), 'title'], ['Ngày vào làm', C.date(p.joined), 'joined'],
-      ['Tình trạng', '<span class="badge badge-' + p.state[1] + '">' + p.state[0] + '</span>', 'state']]);
+      ['Tình trạng', '<span class="badge badge-' + p.state[1] + '">' + p.state[0] + '</span>', 'state'],
+      // 212A, 214A: mọi vai trò thấy kết luận và thời hạn; ảnh giấy khám chỉ HR và Giám đốc mở được.
+      ['Sức khỏe', p.health ? esc(p.health.fit || 'Chưa ghi kết luận') + (p.health.end ? ' · hạn đến ' + C.date(p.health.end) : '') +
+        ' · <a href="' + link({ id: p.health.id }) + '">' + p.health.id + '</a>' : '<span class="text-gray-500">Chưa có giấy khám</span>', 'health']]);
 
     // 207A–209A: ô nhân viên tự sửa ghi rõ nguồn; các ô còn lại vẫn theo hồ sơ lưu kho.
     var recLink = function (id) { return '<a href="chi-tiet-hop-dong.html?id=' + id + '&amp;from=kho">' + id + '</a>'; };

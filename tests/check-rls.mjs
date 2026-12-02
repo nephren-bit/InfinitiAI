@@ -79,6 +79,10 @@ const tpStored = t.find(x => x.data.status === 'stored' && x.data.files?.luu);
 ok('TP lấy link bản lưu phòng mình', !(await tp.storage.from('ban-luu').createSignedUrl(tpStored.id + '/luu.jpg', 300)).error);
 const other = all.find(x => x.data.status === 'stored' && x.data.files?.luu && x.data.fields.dept === 'Kế toán');
 ok('TP không lấy bản lưu phòng khác', !!(await tp.storage.from('ban-luu').createSignedUrl(other.id + '/luu.jpg', 300)).error);
+// 212A: ảnh giấy khám sức khỏe chỉ HR và Giám đốc, kể cả hồ sơ phòng mình.
+const tpHealth = t.find(x => x.data.status === 'stored' && x.data.fields.type === 'health' && x.data.files?.luu);
+ok('TP thấy form giấy khám phòng mình nhưng không lấy được ảnh (212A)', !!tpHealth && !!(await tp.storage.from('ban-luu').createSignedUrl(tpHealth.id + '/luu.jpg', 300)).error);
+ok('HR, GĐ lấy được ảnh giấy khám', !(await hr.storage.from('ban-luu').createSignedUrl(tpHealth.id + '/luu.jpg', 300)).error && !(await gd.storage.from('ban-luu').createSignedUrl(tpHealth.id + '/luu.jpg', 300)).error);
 ok('TP không đọc được file gốc', !!(await tp.storage.from('ban-goc').createSignedUrl(tpStored.id + '/goc.pdf', 300)).error);
 ok('HR không đọc được file gốc', !!(await hr.storage.from('ban-goc').createSignedUrl(st.id + '/goc.pdf', 300)).error);
 ok('GĐ không đọc được file gốc', !!(await gd.storage.from('ban-goc').createSignedUrl(st.id + '/goc.pdf', 300)).error);

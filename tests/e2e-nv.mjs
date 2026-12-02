@@ -147,6 +147,19 @@ try {
   await go('tong-quan.html');
   await wait("/Việc cần làm/.test((document.querySelector('#taskList')||{}).innerText||'')");
   ok('Mở hồ sơ rồi thì thôi báo', !/Nhân viên tự cập nhật thông tin/.test(await c.ev("document.querySelector('#taskList').innerText")));
+  // Giấy khám sức khỏe (212A–215A)
+  // Chuông chỉ hiện 6 việc đầu; xem danh sách việc đầy đủ.
+  const tl = (await c.ev("Store.tasks(Store.load()).map(t => t.kind + ' ' + t.text).join(' | ')"));
+  ok('HR có việc nhắc giấy khám sức khỏe hết hạn / sắp hết hạn (215A)', /Giấy khám sức khỏe (đã|sắp) hết hạn/.test(tl), tl.replace(/\s+/g, ' ').slice(0, 200));
+  await go('ho-so-nhan-vien.html?code=NV-0012');
+  await wait("!!document.querySelector('[data-info=health]')");
+  ok('Hồ sơ cá nhân có dòng Sức khỏe: kết luận hoặc thời hạn', /hạn đến|Chưa có giấy khám|kết luận/i.test(await text('[data-info=health]')), await text('[data-info=health]'));
+  const hid = await c.ev("(() => { const s = Store.load(); const k = s.contracts.filter(x => x.status === 'stored' && x.fields.type === 'health' && x.fields.code === 'NV-0012' && x.files)[0]; return k ? k.id + '|' + k.fields.dept : ''; })()");
+  ok('HR mở được ảnh giấy khám', !!hid && (await go('chi-tiet-hop-dong.html?id=' + hid.split('|')[0] + '&from=kho'), await wait("!!document.querySelector('#docImg img')", 20000)));
+  const tpMail = {CNTT: 'tp.cntt@example.com', 'Kinh doanh': 'tp.kinhdoanh@example.com', 'Kế toán': 'tp.ketoan@example.com', 'Hành chính-HR': 'tp.hanhchinh@example.com'}[hid.split('|')[1]];
+  ok('Trưởng phòng đăng nhập', await login(tpMail));
+  await go('chi-tiet-hop-dong.html?id=' + hid.split('|')[0] + '&from=kho');
+  ok('Trưởng phòng không xem được ảnh giấy khám, chỉ thấy form (212A)', await wait("!!document.querySelector('#fileLocked') && !document.querySelector('#docImg img')", 20000), await text('#main').then(t => t.slice(0, 120)));
 } catch (e) {
   fail++;
   console.log('LỖI', e.message);

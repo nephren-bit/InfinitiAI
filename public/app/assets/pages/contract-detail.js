@@ -145,7 +145,7 @@
   function input(key, f) {
     var value = f[key] || '', attr = ' class="' + (key === 'type' || key === 'dept' || key === 'parent' ? 'custom-select custom-select-sm' : 'form-control form-control-sm') +
       (k.flags[key] ? ' border-left-warning' : '') + '" id="cf-' + key + '" data-field="' + key + '"';
-    if (key === 'taxid') attr = attr.replace('form-control form-control-sm', 'custom-select custom-select-sm');
+    if (key === 'taxid' || key === 'fit') attr = attr.replace('form-control form-control-sm', 'custom-select custom-select-sm');
     function select(list) {
       return '<select' + attr + '>' + list.map(function (o) {
         return '<option value="' + esc(o[0]) + '"' + (o[0] === value ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
@@ -154,6 +154,7 @@
     if (key === 'type') return select(Object.keys(C.TYPES).map(function (t) { return [t, C.TYPES[t]]; }));
     if (key === 'dept') return select(Store.DEPTS.map(function (d) { return [d, d]; }));
     if (key === 'taxid') return select([['', 'Chưa rõ'], ['Có', 'Có'], ['Không', 'Không']]);
+    if (key === 'fit') return select([['', 'Chọn kết luận…']].concat(C.FIT.map(function (v) { return [v, v]; })));
     if (key === 'parent') return select([['', 'Chọn hợp đồng gốc…']].concat(C.parents(s, f.code, k.id).map(function (p) { return [p.id, p.fields.no + ' · ' + C.TYPES[p.fields.type]]; })));
     var kind = key === 'start' || key === 'end' || key === 'dob' ? 'date' : key === 'email' ? 'email' : key === 'phone' || key === 'sos_phone' ? 'tel' : 'text';
     return '<input' + attr + ' type="' + kind + '" value="' + esc(value) + '" maxlength="120"' + (key === 'code' ? ' placeholder="NV-0001"' : '') + '>';

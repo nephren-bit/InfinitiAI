@@ -260,7 +260,8 @@ try {
   await go('ho-so-nhan-vien.html?code=NV-0013');
   ok('Hồ sơ cá nhân báo thiếu bản sao CCCD', /Thiếu Bản sao CCCD/.test(await text('#warnings')));
   ok('Hồ sơ cá nhân báo thiếu phiếu thông tin', /Thiếu Phiếu thông tin nhân viên/.test(await text('#warnings')));
-  ok('Bằng cấp bắt buộc, giấy khám sức khỏe tạm không bắt buộc', /Bằng cấp|Đủ giấy tờ/.test(await text('#warnings')) && !/Thiếu Giấy khám sức khỏe/.test(await text('#warnings')));
+  // 213A: giấy khám không bắt buộc khi nhận hồ sơ, nhưng NV-0013 vào làm quá 30 ngày nên báo cần bổ sung.
+  ok('Bằng cấp bắt buộc; giấy khám báo thiếu khi quá 30 ngày từ ngày vào làm (213A)', /Bằng cấp|Đủ giấy tờ/.test(await text('#warnings')) && /Thiếu Giấy khám sức khỏe \(quá 30 ngày/.test(await text('#warnings')), await text('#warnings'));
   await go('ho-so-nhan-vien.html?code=NV-0012');
   ok('NV-0012 có bản sao CCCD, chức danh lấy từ hồ sơ công việc', !/Bản sao CCCD/.test(await text('#warnings')) && /Trưởng nhóm phát triển/.test(await text('[data-info=title]')));
 

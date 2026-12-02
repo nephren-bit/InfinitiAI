@@ -260,6 +260,15 @@
       if (ds[0]) { f.start = ds[0]; conf.start = term.conf; }
       if (ds[1] && !C.undated(type)) { f.end = ds[1]; conf.end = term.conf; }
     }
+    if (type === 'health') {
+      // 214A: chỉ lấy kết luận đủ / không đủ sức khỏe. Giấy không ghi ngày hết hạn thì tính 12 tháng từ ngày khám (215A).
+      put('fit', after(lines, ['ket luan']), function (v) { var x = plain(v); return /khong du/.test(x) ? 'Không đủ sức khỏe' : /du suc khoe/.test(x) ? 'Đủ sức khỏe' : ''; });
+      if (f.start && !f.end) {
+        var y = new Date(f.start + 'T00:00:00'); y.setFullYear(y.getFullYear() + 1);
+        f.end = y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0'); conf.end = 0;
+        notes.push('Giấy khám không ghi ngày hết hạn, đã tính 12 tháng từ ngày khám.');
+      }
+    }
     if (type === 'cv') {
       var dob = after(lines, ['ngay sinh']);
       if (dob && dates(dob.value)[0]) { f.dob = dates(dob.value)[0]; conf.dob = dob.conf; }

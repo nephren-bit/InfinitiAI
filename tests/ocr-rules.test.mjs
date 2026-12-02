@@ -142,6 +142,40 @@ test('OCR.extract handles annex, nda, decision, and flags low confidence (< 80%)
   assert.equal(decRes.fields.salary, '25.000.000');
 });
 
+test('giấy khám sức khỏe: kết luận, thời hạn 12 tháng, cần bổ sung sau 30 ngày, nhắc HR (212A–215A)', () => {
+  const C = Contracts, day = C.day;
+  const rec = (id, type, code, start, end, extra = {}) => ({id, status: 'stored', storedAt: '', fields: Object.assign({type, code, name: 'Người ' + code, dept: 'CNTT', title: 'Kỹ sư', start, end: end || ''}, extra), skills: []});
+  const s = {role: 'hr', contracts: [
+    rec('HS-1', 'labor', 'NV-0901', day(-60), day(300)),
+    rec('HS-2', 'labor', 'NV-0902', day(-10), day(300)),
+    rec('HS-3', 'labor', 'NV-0903', day(-200), day(300)), rec('HS-4', 'health', 'NV-0903', day(-350), day(15), {fit: 'Đủ sức khỏe'}),
+    rec('HS-5', 'labor', 'NV-0904', day(-400), day(300)), rec('HS-6', 'health', 'NV-0904', day(-380), day(-15), {fit: 'Đủ sức khỏe'}),
+    rec('HS-7', 'labor', 'NV-0905', day(-400), day(300)), rec('HS-8', 'health', 'NV-0905', day(-10), day(355), {fit: 'Đủ sức khỏe'})
+  ], accounts: [{id: 'TK7', code: 'NV-0007', role: 'tp', dept: 'CNTT', active: true}]};
+  assert.ok(C.person(s, 'NV-0901').missing.some(m => /Giấy khám sức khỏe/.test(m)), 'vào làm quá 30 ngày chưa có giấy khám thì báo thiếu');
+  assert.ok(!C.person(s, 'NV-0902').missing.some(m => /Giấy khám/.test(m)), 'chưa quá 30 ngày thì chưa báo');
+  assert.equal(C.person(s, 'NV-0903').health.fit, 'Đủ sức khỏe');
+  assert.deepEqual(C.healthDue(s).map(h => [h.k.fields.code, h.expired]), [['NV-0904', true], ['NV-0903', false]]);
+  const kinds = C.tasks(s).map(t => t.kind);
+  assert.ok(kinds.includes('Giấy khám sức khỏe đã hết hạn') && kinds.includes('Giấy khám sức khỏe sắp hết hạn'));
+  assert.equal(C.tasks(Object.assign({}, s, {role: 'tp', dept: 'CNTT'})).some(t => /Giấy khám/.test(t.kind)), false);
+  assert.equal(C.copyOf('health').restricted, true);
+  assert.ok(C.need('health', 'fit') && C.need('health', 'end') && !C.uses('labor', 'fit'));
+  const f = {type: 'health', no: '9/2026/GKSK', code: 'NV-0903', name: 'Người NV-0903', dept: 'CNTT', title: 'Kỹ sư', start: day(-1), end: day(364), fit: ''};
+  assert.match(C.validate(s, {id: 'HS-x'}, f), /Cần nhập đủ|kết luận/);
+  assert.equal(C.validate(s, {id: 'HS-x'}, Object.assign({}, f, {fit: 'Đủ sức khỏe'})), '');
+});
+
+test('OCR giấy khám: đọc kết luận, tự tính hạn 12 tháng', () => {
+  const lines = ['GIẤY KHÁM SỨC KHỎE', 'Số: 023/2026/GKSK', 'Họ và tên: Ngô Hải Nam', 'Mã nhân viên: NV-0039', 'Phòng ban: Kinh doanh',
+    'Chức danh: Nhân viên kinh doanh', 'Thời hạn: từ ngày 19/10/2026', 'Kết luận: Đủ sức khỏe để làm việc.'];
+  const res = OCR.extract({pages: [{lines: lines.map(text => ({text, conf: 95}))}]}, 'health', 'Kinh doanh', {contracts: [], skills: []});
+  assert.equal(res.fields.fit, 'Đủ sức khỏe');
+  assert.equal(res.fields.end, '2027-10-19');
+  const bad = OCR.extract({pages: [{lines: lines.slice(0, -1).concat('Kết luận: Không đủ sức khỏe').map(text => ({text, conf: 95}))}]}, 'health', 'Kinh doanh', {contracts: [], skills: []});
+  assert.equal(bad.fields.fit, 'Không đủ sức khỏe');
+});
+
 test('supabase/cai-dat-cloud.sql stays synchronized with migrations + seed.sql', () => {
   const migrations = fs.readdirSync(path.join(ROOT, 'supabase', 'migrations'))
     .filter(f => f.endsWith('.sql'))
