@@ -327,11 +327,20 @@ try {
   // Lọc kỹ năng trong Kho (199A, 200B): mọi hồ sơ của người khớp, ẩn ô tìm, bộ lọc khác và xuất Excel.
   await go('kho-hop-dong.html');
   await addSkill('storeSkill', 'excel');
-  ok('Kho: lọc kỹ năng ra người và toàn bộ hồ sơ của họ', /NV-0012/.test(await text('#store')) && (await c.ev("document.querySelectorAll('#store [data-match]').length")) > 0, await text('#crumbs'));
+  ok('Kho: lọc kỹ năng ra danh sách người trước, chưa liệt kê hồ sơ', /NV-0012/.test(await text('#store')) && (await c.ev("document.querySelectorAll('#store [data-match]').length")) > 0 && (await c.ev("!document.querySelector('#store [data-skrecords]')")), await text('#crumbs'));
+  await click('[data-skopen="NV-0012"]');
+  ok('Kho: bấm tên thì hiện hồ sơ của người đó ngay bên dưới', await c.ev("(() => { const b = document.querySelector('[data-skrecords=\"NV-0012\"]'); return !!b && b.querySelectorAll('tbody tr').length > 3 && /NV-0012/.test(b.innerText) && !/NV-0039/.test(b.innerText); })()"));
   ok('Kho: đang lọc kỹ năng thì ẩn ô tìm, bộ lọc khác và xuất Excel', await c.ev("!document.querySelector('#filters') && !document.querySelector('#exportXlsx') && !document.querySelector('#storeSearch')"));
   await c.ev("document.querySelector('[data-skill-rm]').click()");
   await sleep(500);
   ok('Kho: bỏ kỹ năng thì các bộ lọc và xuất Excel hiện lại', await c.ev("!!document.querySelector('#filters') && !!document.querySelector('#exportXlsx')"));
+
+  // Theo dõi hồ sơ gom theo nhân viên (203A–205A): mỗi người một dòng, bấm mới mở bộ hồ sơ.
+  await go('hop-dong.html');
+  const groups = await c.ev("[...document.querySelectorAll('#tracking [data-tperson]')].map(e => e.dataset.tperson)");
+  ok('Theo dõi hồ sơ: mỗi nhân viên một dòng, không trùng', groups.length > 1 && new Set(groups).size === groups.length && !(await c.ev("!!document.querySelector('#tracking tbody')")), groups.join(','));
+  await click('[data-tgroup="' + groups[0] + '"]');
+  ok('Theo dõi hồ sơ: bấm người thì mở bộ hồ sơ của người đó', await c.ev("(() => { const b = document.querySelector('[data-tperson]'); return b.querySelectorAll('tbody tr').length > 0 && !!b.querySelector('a[href*=\"chi-tiet-hop-dong\"]'); })()"));
   await go('ho-so-nhan-vien.html?code=NV-0012');
   ok('Hồ sơ cá nhân có kỹ năng', /Excel|SQL|JavaScript|Python|Git|React|Docker|Tiếng Anh/.test(await text('#profileSkills')));
   await go('kho-hop-dong.html');

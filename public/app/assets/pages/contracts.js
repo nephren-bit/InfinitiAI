@@ -11,6 +11,8 @@
 
   var esc = UI.esc, C = Contracts, q = new URLSearchParams(location.search);
   var filter = q.get('status') || 'active', replaceId = q.get('replace'), s, app;
+  // Theo dõi hồ sơ gom theo nhân viên; các nhóm đang mở (theo mã NV, '' là nhóm chưa có mã).
+  var openGroups = {};
   var MAX_FILES = 10;
   // Hai loại nhân viên tự khai, ưu tiên khi lấy họ tên, mã nhân viên chung cho cả lượt.
   var SELF = ['cv', 'info'];
@@ -182,17 +184,46 @@
       (replaceId ? '' : UI.card('Theo dõi hồ sơ',
         '<div class="form-group"><select class="custom-select custom-select-sm w-auto mw-100" id="contractFilter" aria-label="Lọc trạng thái">' +
           options([['active', 'Đang xử lý'], ['all', 'Tất cả']].concat(statuses), filter) + '</select></div>' +
-        UI.table(['Hồ sơ', 'Nhân viên', 'Phòng ban', 'Trạng thái', ''], shown.map(function (k) {
-          return [
-            '<b class="text-gray-800">' + esc(C.TYPES[k.fields.type]) + '</b><div class="small">' + k.id + ' · v' + k.version + '</div>',
-            esc(k.fields.name) + '<div class="small">' + (esc(k.fields.code) || 'Chưa có mã') + '</div>',
-            esc(k.fields.dept), UI.contractBadge(k.status),
-            '<a class="btn btn-sm btn-outline-primary" href="chi-tiet-hop-dong.html?id=' + k.id + '">Mở</a>'];
-        }), 'Không có hồ sơ phù hợp.'))) +
+        tracking(shown))) +
       (s.role === 'hr' && !replaceId ? sentByEmployees() : ''));
   }
 
   function redrawUpload() { $('#uploadCard').replaceWith(uploadCard()); }
+
+  /* ---------- Theo dõi hồ sơ theo từng nhân viên (203A, 204A, 205A) ---------- */
+
+  // Gom hồ sơ theo mã NV; hồ sơ chưa có mã vào một nhóm riêng. Nhóm có hồ sơ mới nhất đứng đầu.
+  function tracking(list) {
+    if (!list.length) return '<p class="mb-0">Không có hồ sơ phù hợp.</p>';
+    var map = {};
+    list.forEach(function (k) {
+      var key = /^NV-\d{4,}$/.test(k.fields.code || '') ? k.fields.code : '';
+      (map[key] = map[key] || []).push(k);
+    });
+    var latest = function (g) { return g.reduce(function (m, k) { var v = (k.at || '') + k.id; return v > m ? v : m; }, ''); };
+    var keys = Object.keys(map).sort(function (a, b) { return latest(map[b]).localeCompare(latest(map[a])); });
+    return '<div id="tracking">' + keys.map(function (key) {
+      var g = map[key].slice().sort(function (a, b) { return b.id.localeCompare(a.id); }), first = g[0], open = !!openGroups[key];
+      var counts = {};
+      g.forEach(function (k) { counts[k.status] = (counts[k.status] || 0) + 1; });
+      var badges = Object.keys(C.STATUS).filter(function (st) { return counts[st]; }).map(function (st) {
+        return '<span class="badge badge-' + C.STATUS[st][1] + ' mr-1 mb-1">' + counts[st] + ' ' + esc(C.STATUS[st][0]) + '</span>';
+      }).join('');
+      var head = '<button type="button" class="btn btn-link text-left p-0 w-100 text-decoration-none" data-tgroup="' + esc(key) + '" aria-expanded="' + open + '">' +
+        '<div class="d-flex flex-wrap justify-content-between align-items-center"><div class="mr-2">' + UI.icon(open ? 'chevron-down' : 'chevron-right', 'mr-2 text-gray-500') +
+          (key ? '<b class="text-gray-800">' + esc(first.fields.name) + '</b> <span class="small text-gray-600">' + esc(key) + ' · ' + esc(first.fields.dept) + '</span>'
+            : '<b class="text-gray-800">Chưa có mã nhân viên</b>') +
+          ' <span class="small text-gray-600">· ' + g.length + ' hồ sơ</span></div><div>' + badges + '</div></div></button>';
+      var body = open ? '<div class="mt-2">' + UI.table(['Hồ sơ', key ? 'Ngày' : 'Nhân viên', 'Phòng ban', 'Trạng thái', ''], g.map(function (k) {
+        return [
+          '<b class="text-gray-800">' + esc(C.TYPES[k.fields.type]) + '</b><div class="small">' + k.id + ' · v' + k.version + '</div>',
+          key ? C.date(k.fields.start) : esc(k.fields.name),
+          esc(k.fields.dept), UI.contractBadge(k.status),
+          '<a class="btn btn-sm btn-outline-primary" href="chi-tiet-hop-dong.html?id=' + k.id + '">Mở</a>'];
+      }), '') + '</div>' : '';
+      return '<div class="border rounded p-2 mb-2" data-tperson="' + esc(key) + '">' + head + body + '</div>';
+    }).join('') + '</div>';
+  }
 
   /* ---------- Giấy tờ nhân viên gửi cập nhật (190A, 192A, 187A) ---------- */
 
@@ -499,6 +530,7 @@
 
   $('#main')
     .on('change', '#contractFilter', function () { filter = this.value; app.refresh(); })
+    .on('click', '[data-tgroup]', function () { var key = String($(this).data('tgroup')); openGroups[key] = !openGroups[key]; app.refresh(); })
     .on('change', '#contractFile', function () { choose(this.files); this.value = ''; })
     .on('change', '#cDept', function () { job.dept = this.value; })
     .on('change', '#cCode', function () { job.code = this.value.trim().toUpperCase(); })

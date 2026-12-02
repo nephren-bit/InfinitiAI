@@ -1,7 +1,7 @@
 /* Màn Kho hồ sơ: một file hiện ở cả ba kiểu thư mục, không nhân bản. Chỉ xem (58A).
    Lọc kết hợp (117A), xuất Excel danh sách đang xem, không có cột mật (115A), tải zip toàn bộ hồ sơ một người cho HR, Giám đốc (116B).
    Người đã nghỉ việc chuyển sang mục riêng (118A); hồ sơ quá thời hạn lưu HR đặt thì chỉ cảnh báo, không xóa (119A).
-   Lọc theo kỹ năng (199A, 200B): chọn nhiều kỹ năng, hiện mọi hồ sơ đã lưu kho của người có ít nhất một kỹ năng;
+   Lọc theo kỹ năng (199A, 200B, 206A): chọn nhiều kỹ năng, hiện người có ít nhất một kỹ năng, bấm tên mới hiện hồ sơ;
    khi đang lọc kỹ năng thì ô tìm, các bộ lọc khác và nút xuất Excel tạm ẩn. */
 (function ($) {
   'use strict';
@@ -18,7 +18,7 @@
   // Bộ lọc kết hợp (117A).
   var flt = { dept: '', type: '', status: '', from: '', to: '' };
   // Lọc theo kỹ năng: các kỹ năng đã chọn và chữ đang gõ.
-  var skillPick = [], skillText = '';
+  var skillPick = [], skillText = '', skillOpen = {};
   var STATUS = ['Hiệu lực', 'Sắp hết hạn', 'Hết hạn', 'Chưa hiệu lực', 'Lưu trữ', 'Đã chấm dứt'];
 
   var VIEWS = { dept: ['Theo phòng ban', 'building'], type: ['Theo loại hồ sơ', 'file-alt'], person: ['Theo người', 'user'] };
@@ -147,13 +147,21 @@
   function skillView() {
     var hit = skillHits();
     if (!hit.matches.length) return '<p class="mb-0" id="skillNone">Không có nhân viên nào có kỹ năng đã chọn.</p>';
-    return '<h6 class="font-weight-bold text-gray-800">' + hit.matches.length + ' người</h6>' +
-      UI.table(['Nhân viên', 'Phòng ban', 'Khớp', 'Kỹ năng khớp'], hit.matches.map(function (m) {
-        return ['<a href="' + esc(url('person', m.p.code)) + '">' + esc(m.p.name) + '</a><div class="small">' + esc(m.p.code) + '</div>', esc(m.p.dept),
-          '<b data-match="' + m.have.length + '">' + m.have.length + '/' + m.total + '</b>',
-          m.have.map(function (n) { return '<span class="skill-chip">' + esc(n) + '</span>'; }).join('')];
-      }), '') +
-      '<h6 class="font-weight-bold text-gray-800 mt-3">' + hit.found.length + ' hồ sơ của những người này</h6>' + table(hit.found);
+    // 206A: danh sách người trước; bấm tên thì mở hồ sơ của người đó ngay bên dưới, mở được nhiều người.
+    return '<h6 class="font-weight-bold text-gray-800">' + hit.matches.length + ' người · bấm tên để xem hồ sơ</h6><div id="skillPeople">' +
+      hit.matches.map(function (m) {
+        var code = m.p.code, open = !!skillOpen[code];
+        var own = open ? hit.found.filter(function (k) { return k.fields.code === code; }) : [];
+        return '<div class="border rounded p-2 mb-2" data-skperson="' + esc(code) + '">' +
+          '<button type="button" class="btn btn-link text-left p-0 w-100 text-decoration-none" data-skopen="' + esc(code) + '" aria-expanded="' + open + '">' +
+            '<div class="d-flex flex-wrap justify-content-between align-items-center"><div class="mr-2">' + UI.icon(open ? 'chevron-down' : 'chevron-right', 'mr-2 text-gray-500') +
+              '<b class="text-gray-800">' + esc(m.p.name) + '</b> <span class="small text-gray-600">' + esc(code) + ' · ' + esc(m.p.dept) + '</span></div>' +
+            '<div><b class="mr-2" data-match="' + m.have.length + '">Khớp ' + m.have.length + '/' + m.total + '</b>' +
+              m.have.map(function (n) { return '<span class="skill-chip">' + esc(n) + '</span>'; }).join('') + '</div></div></button>' +
+          (open ? '<div class="mt-2" data-skrecords="' + esc(code) + '">' + table(own) +
+            '<a class="btn btn-sm btn-outline-primary mt-2" href="' + esc(C.profileUrl(code)) + '">' + UI.icon('user', 'mr-1') + 'Xem trang cá nhân</a></div>' : '') +
+          '</div>';
+      }).join('') + '</div>';
   }
 
   function current() {
@@ -260,7 +268,7 @@
     };
     var skill = '<div class="mb-2" id="skillFilter"><label class="small font-weight-bold mb-1" for="storeSkill">Lọc theo kỹ năng</label>' +
       SkillSearch.picker(s, 'storeSkill', skillPick, skillText) +
-      (skillPick.length ? '<div class="small text-gray-600 mt-1">Hiện mọi hồ sơ của người có ít nhất một kỹ năng đã chọn. Ô tìm, các bộ lọc khác và xuất Excel tạm ẩn khi đang lọc kỹ năng.</div>' : '') + '</div>';
+      (skillPick.length ? '<div class="small text-gray-600 mt-1">Hiện người có ít nhất một kỹ năng đã chọn, bấm tên để xem hồ sơ của người đó. Ô tìm, các bộ lọc khác và xuất Excel tạm ẩn khi đang lọc kỹ năng.</div>' : '') + '</div>';
     if (skillPick.length) return skill;
     return skill + '<div class="form-row align-items-center" id="filters">' +
       sel('dept', depts.map(function (d) { return [d, d]; }), 'Mọi phòng ban', 'Lọc phòng ban') +
@@ -382,6 +390,7 @@
       addSkill(name);
     })
     .on('click', '[data-skill-add]', function () { addSkill(String($(this).data('skillAdd'))); })
+    .on('click', '[data-skopen]', function () { var code = String($(this).data('skopen')); skillOpen[code] = !skillOpen[code]; draw(); })
     .on('click', '[data-skill-rm]', function () {
       var n = String($(this).data('skillRm'));
       skillPick = skillPick.filter(function (x) { return x !== n; });
