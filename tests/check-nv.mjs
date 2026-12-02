@@ -86,11 +86,48 @@ ok('HR trả lại kèm lý do, không đổi được đường dẫn file', !r
 r = await nv.rpc('my_profile');
 ok('Nhân viên thấy lý do trả lại, không thấy đường dẫn file', !r.error && r.data.submissions.some(x => x.status === 'returned' && x.note === 'Ảnh mờ, chụp lại' && !('path' in x)));
 
+// Nhân viên tự cập nhật thông tin liên hệ (207A–211A)
+const GOOD = {phone: '0912 345 678', email: 'nam.moi@example.com', addr: 'Số 5 ngõ 10 Láng Hạ, Hà Nội', sos_name: 'Phạm Văn Hùng', sos_rel: 'Chồng', sos_phone: '0959 799 601'};
+const OLD = {phone: '0987 654 321', email: 'nam.ngo@example.com', addr: '', sos_name: 'Phạm Văn Hùng', sos_rel: 'Chồng', sos_phone: '0959 799 601'};
+r = await nv.from('contact_edits').insert({code: 'NV-0012', data: GOOD, old: OLD});
+ok('Nhân viên không sửa được thông tin người khác', !!r.error, r.error?.message);
+r = await nv.from('contact_edits').insert({code: 'NV-0039', data: {...GOOD, account: '999999'}, old: OLD});
+ok('Không tự sửa được số tài khoản (207A)', !!r.error && /account/.test(r.error.message), r.error?.message);
+r = await nv.from('contact_edits').insert({code: 'NV-0039', data: {...GOOD, phone: '12345'}, old: OLD});
+ok('Máy chủ chặn SĐT sai dạng (211A)', !!r.error && /điện thoại/.test(r.error.message), r.error?.message);
+r = await nv.from('contact_edits').insert({code: 'NV-0039', data: {...GOOD, email: 'abc@'}, old: OLD});
+ok('Máy chủ chặn email sai dạng (211A)', !!r.error && /Email/.test(r.error.message), r.error?.message);
+r = await nv.from('contact_edits').insert({code: 'NV-0039', data: {...GOOD, sos_phone: ''}, old: OLD});
+ok('Có người liên hệ khẩn cấp thì phải có SĐT khẩn cấp (211A)', !!r.error && /khẩn cấp/.test(r.error.message), r.error?.message);
+r = await nv.from('contact_edits').insert({code: 'NV-0039', data: OLD, old: OLD});
+ok('Không lưu khi không có thay đổi', !!r.error && /thay đổi/.test(r.error.message), r.error?.message);
+r = await hr.from('contact_edits').insert({code: 'NV-0039', data: GOOD, old: OLD});
+ok('HR không ghi thay nhân viên', !!r.error, r.error?.message);
+r = await nv.from('contact_edits').insert({code: 'NV-0039', data: GOOD, old: OLD, email: 'gia@example.com'}).select('id, email, data');
+const editId = r.data?.[0]?.id;
+ok('Nhân viên tự sửa được, email người sửa do máy chủ ghi', !r.error && r.data[0].email === EMAIL && r.data[0].data.phone === GOOD.phone, r.error?.message || JSON.stringify(r.data));
+r = await nv.from('contact_edits').update({data: {...GOOD, phone: '0900000000'}}).eq('id', editId).select('id');
+ok('Không sửa được dòng đã ghi', !r.error && r.data.length === 0);
+r = await nv.from('contact_edits').delete().eq('id', editId).select('id');
+ok('Không xóa được dòng đã ghi', !r.error && r.data.length === 0);
+r = await hr.from('contact_edits').select('id').eq('code', 'NV-0039');
+ok('HR đọc được lần tự sửa (208A)', !r.error && r.data.length === 1);
+r = await (await as('giamdoc@example.com')).from('contact_edits').select('id').eq('code', 'NV-0039');
+ok('Giám đốc đọc được (210A)', !r.error && r.data.length === 1);
+r = await tp.from('contact_edits').select('id').eq('code', 'NV-0039');
+ok('Trưởng phòng cùng phòng đọc được (210A)', !r.error && r.data.length === 1);
+r = await (await as('tp.ketoan@example.com')).from('contact_edits').select('id');
+ok('Trưởng phòng khác phòng không đọc được', !r.error && r.data.length === 0);
+r = await ad.from('audit').select('text').ilike('text', '%NV-0039 tự cập nhật%');
+ok('Nhật ký ghi ô đã đổi', !r.error && r.data.length === 1 && /Số điện thoại, Email, Chỗ ở hiện tại/.test(r.data[0].text), JSON.stringify(r.data));
+
 // Admin khóa thì mất quyền
 r = await ad.from('accounts').update({active: false}).eq('email', EMAIL).select('active');
 ok('Admin khóa được tài khoản nhân viên', !r.error && r.data[0]?.active === false, r.error?.message);
 r = await nv.rpc('my_profile');
 ok('Tài khoản bị khóa thì không xem được hồ sơ', !!r.error);
+r = await nv.from('contact_edits').insert({code: 'NV-0039', data: {...GOOD, phone: '0911 222 333'}, old: GOOD});
+ok('Tài khoản bị khóa thì không tự sửa được', !!r.error);
 await ad.from('accounts').update({active: true}).eq('email', EMAIL);
 
 console.log(`\n${pass} ok, ${fail} lỗi`);

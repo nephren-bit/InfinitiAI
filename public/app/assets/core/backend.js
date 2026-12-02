@@ -65,7 +65,9 @@
       secret ? fetchAll('records_secret', 'id, data', 'id') : Promise.resolve([]),
       admin || nv ? Promise.resolve([]) : db.from('settings').select('key, value').then(check),
       // 190A: HR thấy giấy tờ nhân viên gửi cập nhật.
-      me.role === 'hr' ? db.from('submissions').select('*').order('id', { ascending: false }).limit(500).then(check) : Promise.resolve([])
+      me.role === 'hr' ? db.from('submissions').select('*').order('id', { ascending: false }).limit(500).then(check) : Promise.resolve([]),
+      // 207A–210A: thông tin nhân viên tự sửa; máy chủ chỉ trả dòng người này được xem.
+      admin || nv ? Promise.resolve([]) : db.from('contact_edits').select('id, code, data, old, created_at').order('id').then(check)
     ]).then(function (r) {
       var settings = {};
       r[5].forEach(function (x) { settings[x.key] = x.value; });
@@ -85,6 +87,7 @@
         skills: r[3],
         settings: settings,
         submissions: r[6],
+        selfEdits: r[7], seenEdits: seenEdits(),
         list: [], jobs: [], next: 1, nextJob: 1
       };
       cache.accounts.forEach(function (u) { if (!u.pending) delete u.pending; });
@@ -298,7 +301,27 @@
     return db.rpc('invite_employee', { p_code: code, p_email: email }).then(check).then(function (id) { return load().then(function () { return id; }); });
   }
   // Hồ sơ của chính nhân viên (đã lọc ở máy chủ: không có góp ý nội bộ, nhật ký, đường dẫn file).
-  function myProfile() { return db.rpc('my_profile').then(check); }
+  function myProfile() {
+    return Promise.all([
+      db.rpc('my_profile').then(check),
+      db.from('contact_edits').select('id, code, data, old, created_at').order('id').then(check)
+    ]).then(function (r) { r[0].selfEdits = r[1]; return r[0]; });
+  }
+
+  // 207A: nhân viên tự sửa thông tin liên hệ. old: giá trị đang thấy, để máy chủ ghi nhật ký ô nào đổi.
+  function saveSelfEdit(code, data, old) {
+    return db.from('contact_edits').insert({ code: code, data: data, old: old }).then(check);
+  }
+
+  // 208A: HR đã mở hồ sơ cá nhân thì thôi báo các lần tự sửa của người đó. Chỉ lưu trong trình duyệt.
+  var SEEN_EDITS = 'hsnv-hr-seen-edits';
+  function seenEdits() { try { return JSON.parse(localStorage.getItem(SEEN_EDITS)) || []; } catch (_e) { return []; } }
+  function markEditsSeen(ids) {
+    var all = seenEdits();
+    ids.forEach(function (id) { if (all.indexOf(id) < 0) all.push(id); });
+    try { localStorage.setItem(SEEN_EDITS, JSON.stringify(all.slice(-500))); } catch (_e) { /* bộ nhớ bị chặn */ }
+    if (cache) cache.seenEdits = all;
+  }
   // Nhân viên gửi giấy tờ cập nhật: file vào kho chờ xử lý, mỗi file một dòng chờ HR rà soát.
   function submitFiles(code, type, files) {
     var batch = new Date().toISOString().replace(/\D/g, '').slice(0, 14) + '-' + Math.random().toString(36).slice(2, 8);
@@ -410,7 +433,7 @@
     fileUrl: fileUrl, upload: upload, removeFile: removeFile, nextCode: nextCode, nextRecordId: nextRecordId, nextAccountId: nextAccountId,
     fetchRecordsPage: fetchRecordsPage, dashboardSummary: dashboardSummary, mergeSkills: mergeSkills,
     requestDisposal: requestDisposal, decideDisposal: decideDisposal, purgeRecord: purgeRecord, resetPassword: resetPassword,
-    inviteEmployee: inviteEmployee, myProfile: myProfile, submitFiles: submitFiles, submissionFile: submissionFile, updateSubmission: updateSubmission,
+    inviteEmployee: inviteEmployee, myProfile: myProfile, saveSelfEdit: saveSelfEdit, markEditsSeen: markEditsSeen, submitFiles: submitFiles, submissionFile: submissionFile, updateSubmission: updateSubmission,
     audit: audit, message: message, stamp: stamp, saveFile: saveBlob, lib: lib,
     me: function () { return me; },
     onFail: function (fn) { onFail = fn; }

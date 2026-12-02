@@ -114,6 +114,39 @@ try {
   await wait("document.querySelectorAll('#nvSent .badge').length === 3", 20000);
   const sent2 = await text('#nvSent');
   ok('Nộp lại sau khi bị trả thì mục cũ thành "Đã nộp lại", không còn cảnh báo', /Đã nộp lại/.test(sent2) && !/Cần bổ sung/.test(sent2) && !(await c.ev("!!document.querySelector('#nvRedo')")), sent2.replace(/\s+/g, ' '));
+
+  // Nhân viên tự sửa thông tin liên hệ (207A–211A)
+  const setSe = (k, v) => c.ev(`(() => { $('#se-${k}').val(${JSON.stringify(v)}).trigger('input'); return 1 })()`);
+  await click('#nvEdit');
+  ok('Nhân viên mở form sửa thông tin liên hệ, chỉ 6 ô', (await c.ev("document.querySelectorAll('#nvEditForm [data-se]').length")) === 6);
+  await setSe('phone', '12345');
+  await c.ev("document.querySelector('#nvEditForm').requestSubmit()"); await sleep(400);
+  ok('Báo lỗi SĐT sai dạng ngay trên form (211A)', /Số điện thoại không đúng dạng/.test(await text('#nvEditError')));
+  await setSe('phone', '0912 345 678');
+  await setSe('addr', 'Số 5 ngõ 10 Láng Hạ, Hà Nội');
+  await setSe('sos_name', 'Trần Thị Bình');
+  await setSe('sos_phone', '');
+  await c.ev("document.querySelector('#nvEditForm').requestSubmit()"); await sleep(400);
+  ok('Có người liên hệ khẩn cấp thì bắt nhập SĐT khẩn cấp (211A)', /SĐT khẩn cấp/.test(await text('#nvEditError')));
+  await setSe('sos_phone', '0909 111 222');
+  await setSe('sos_rel', 'Mẹ');
+  await c.ev("document.querySelector('#nvEditForm').requestSubmit()");
+  ok('Lưu xong có hiệu lực ngay trên trang nhân viên (208A)', await wait("!document.querySelector('#nvEditForm') && /0912 345 678/.test(document.querySelector('#nvInfo').innerText)"), await text('#nvInfo'));
+  ok('Trang nhân viên ghi đã tự cập nhật', /tự cập nhật/.test(await text('#nvSelfAt')));
+  ok('Ô ngoài danh sách vẫn giữ theo hồ sơ (ngân hàng)', /\d{8,}/.test(await text('#nvInfo')));
+
+  // HR được báo và thấy giá trị mới, lịch sử
+  await c.size(1366, 900);
+  ok('HR đăng nhập lại lần 3', await login('hr@example.com'));
+  ok('HR có việc "Nhân viên tự cập nhật thông tin" (208A)', /Nhân viên tự cập nhật thông tin[\s\S]*NV-0012/.test(await c.ev("document.querySelector('#taskList').innerText")));
+  await go('ho-so-nhan-vien.html?code=NV-0012');
+  await wait("!!document.querySelector('[data-info=phone]')");
+  ok('HR thấy SĐT mới, ghi nguồn nhân viên tự cập nhật (209A)', /0912 345 678/.test(await text('[data-info=phone]')) && !!(await c.ev("document.querySelector('[data-self-edit]')")));
+  ok('HR thấy chỗ ở và liên hệ khẩn cấp mới', /Láng Hạ/.test(await text('[data-info=addr]')) && /Trần Thị Bình/.test(await text('[data-info=sos_name]')));
+  ok('HR thấy lịch sử tự sửa, giá trị cũ và mới', /Số điện thoại[\s\S]*→ 0912 345 678/.test(await text('#selfEdits')));
+  await go('tong-quan.html');
+  await wait("/Việc cần làm/.test((document.querySelector('#taskList')||{}).innerText||'')");
+  ok('Mở hồ sơ rồi thì thôi báo', !/Nhân viên tự cập nhật thông tin/.test(await c.ev("document.querySelector('#taskList').innerText")));
 } catch (e) {
   fail++;
   console.log('LỖI', e.message);

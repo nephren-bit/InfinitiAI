@@ -33,11 +33,17 @@
       ['Chức danh hiện tại', esc(p.title), 'title'], ['Ngày vào làm', C.date(p.joined), 'joined'],
       ['Tình trạng', '<span class="badge badge-' + p.state[1] + '">' + p.state[0] + '</span>', 'state']]);
 
+    // 207A–209A: ô nhân viên tự sửa ghi rõ nguồn; các ô còn lại vẫn theo hồ sơ lưu kho.
+    var recLink = function (id) { return '<a href="chi-tiet-hop-dong.html?id=' + id + '&amp;from=kho">' + id + '</a>'; };
+    var selfNote = function (at, from, rest) {
+      return '<p class="small mt-2 mb-0" data-self-edit>' + icon('user-edit', 'mr-1 text-info') + 'Nhân viên tự cập nhật ' + esc(UI.dateTime ? UI.dateTime(at) : at) +
+        (from ? ', ' + rest + ' theo ' + recLink(from) : '') + '.</p>';
+    };
     var c = p.contact;
     var contact = c ? info([
       ['Ngày sinh', C.date(c.dob), 'dob'],
       ['Số điện thoại', esc(c.phone), 'phone'], ['Email', esc(c.email), 'email']]) +
-      '<p class="small mt-2 mb-0">Lấy từ sơ yếu lý lịch <a href="chi-tiet-hop-dong.html?id=' + c.from + '&amp;from=kho">' + c.from + '</a>.</p>'
+      (c.selfAt ? selfNote(c.selfAt, c.from, 'ngày sinh') : '<p class="small mt-2 mb-0">Lấy từ sơ yếu lý lịch ' + recLink(c.from) + '.</p>')
       : '<p class="mb-0" id="noContact">Chưa có sơ yếu lý lịch trong kho nên chưa có thông tin liên hệ.</p>';
 
     // Phiếu thông tin mới nhất (112A): liên hệ khẩn cấp, địa chỉ cho HR, Trưởng phòng, Giám đốc (109A).
@@ -45,7 +51,8 @@
     var sos = inf ? info([
       ['Người liên hệ khẩn cấp', esc(inf.sos_name) + (inf.sos_rel ? ' (' + esc(inf.sos_rel) + ')' : ''), 'sos_name'],
       ['SĐT người liên hệ', esc(inf.sos_phone), 'sos_phone'],
-      ['Địa chỉ thường trú', esc(inf.home), 'home'], ['Chỗ ở hiện tại', esc(inf.addr), 'addr']]) + infoLink(inf.from)
+      ['Địa chỉ thường trú', esc(inf.home), 'home'], ['Chỗ ở hiện tại', esc(inf.addr), 'addr']]) +
+      (inf.selfAt ? selfNote(inf.selfAt, inf.from, 'địa chỉ thường trú') : infoLink(inf.from))
       : '<p class="mb-0" id="noInfo">Chưa có phiếu thông tin nhân viên trong kho.</p>';
 
     // Lương, tài khoản, bảo hiểm: chỉ HR và Giám đốc (108B, 109A). Trưởng phòng không nhận được các ô này từ máy chủ.
@@ -55,7 +62,7 @@
       ['Dùng CCCD làm mã số thuế, mã BHXH', inf && esc(inf.taxid), 'taxid'],
       ['Nơi khám chữa bệnh ban đầu', inf && esc(inf.clinic), 'clinic'], ['Số người phụ thuộc', inf && esc(inf.deps), 'deps']]) +
       '<p class="small mt-2 mb-0">Lương theo ' + (p.salary ? '<a href="chi-tiet-hop-dong.html?id=' + p.salary.from + '&amp;from=kho">' + p.salary.from + '</a>' : 'hồ sơ có lương mới nhất') +
-      ', các ô còn lại theo ' + (inf ? '<a href="chi-tiet-hop-dong.html?id=' + inf.from + '&amp;from=kho">' + inf.from + '</a>' : 'phiếu thông tin mới nhất') + '.</p></div>');
+      ', các ô còn lại theo ' + (inf && inf.from ? '<a href="chi-tiet-hop-dong.html?id=' + inf.from + '&amp;from=kho">' + inf.from + '</a>' : 'phiếu thông tin mới nhất') + '.</p></div>');
 
     var warn = p.missing.map(function (m) {
       return '<li class="list-group-item px-0 py-2 text-danger" data-missing>' + icon('exclamation-circle', 'mr-2') + 'Thiếu ' + esc(m) + '</li>';
@@ -77,6 +84,17 @@
             '<a class="btn btn-sm btn-outline-primary" href="' + link(k) + '">Xem</a>'];
         }), '');
     }).join('');
+
+    // Lịch sử nhân viên tự sửa (208A: có hiệu lực ngay, HR xem để biết).
+    var edits = (s.selfEdits || []).filter(function (e) { return e.code === p.code; }).sort(function (a, b) { return b.id - a.id; });
+    var history = edits.length ? UI.card('Nhân viên tự cập nhật · ' + edits.length, '<ul class="list-group list-group-flush" id="selfEdits">' + edits.slice(0, 10).map(function (e) {
+      return '<li class="list-group-item px-0 py-2"><div class="small text-gray-500">' + esc(UI.dateTime ? UI.dateTime(e.created_at) : e.created_at) + '</div>' +
+        C.selfChanged(e).map(function (label) {
+          var key = C.SELF_EDIT.filter(function (f) { return f[1] === label; })[0][0];
+          return '<div class="small"><span class="text-gray-600">' + esc(label) + ':</span> <s class="text-gray-500">' + esc((e.old || {})[key] || '—') + '</s> → ' + esc(e.data[key] || '—') + '</div>';
+        }).join('') + '</li>';
+    }).join('') + '</ul>') : '';
+    if (s.role === 'hr' && edits.length) Backend.markEditsSeen(edits.map(function (e) { return e.id; }));
 
     var timeline = '<ul class="list-group list-group-flush" id="timeline">' + records.map(function (k) {
       return '<li class="list-group-item px-0 py-2"><div class="small text-gray-500">' + C.date(k.fields.start) + '</div>' +
@@ -107,7 +125,7 @@
           UI.card('Cảnh báo', warn ? '<ul class="list-group list-group-flush" id="warnings">' + warn + '</ul>' : '<p class="mb-0 text-success" id="warnings">' + icon('check-circle', 'mr-1') + 'Đủ giấy tờ, không có hồ sơ sắp hết hạn.</p>') +
       '</div></div>' +
       '<div class="row"><div class="col-xl-8">' + UI.card('Hồ sơ đã lưu kho · ' + records.length, '<div id="records">' + groups + '</div>') + '</div>' +
-        '<div class="col-xl-4">' + UI.card('Kỹ năng', skills) + UI.card('Mốc thời gian', timeline) + '</div></div>' +
+        '<div class="col-xl-4">' + UI.card('Kỹ năng', skills) + history + UI.card('Mốc thời gian', timeline) + '</div></div>' +
       '<p class="small">Thông tin tự ghép từ hồ sơ đã lưu kho: phòng ban và chức danh theo hồ sơ mới nhất, ngày vào làm theo hợp đồng đầu tiên.</p>');
   }
 

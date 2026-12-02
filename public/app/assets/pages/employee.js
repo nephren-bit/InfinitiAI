@@ -9,6 +9,7 @@
   var CAN_SEND = [['info', C.TYPES.info], ['degree', C.TYPES.degree], ['idcard', C.TYPES.idcard], ['cv', C.TYPES.cv]];
   var MAX_FILES = 10;
   var data = null, picked = [], sending = false, showBell = false, sendType = 'info';
+  var editing = false, saving = false, draft = null, editError = '';
 
   if (me.role !== 'nv') { location.replace(Store.home(me.role)); return; }
 
@@ -40,7 +41,27 @@
     });
   }
 
-  function state() { return { role: 'nv', accounts: [], contracts: data.records }; }
+  function state() { return { role: 'nv', accounts: [], contracts: data.records, selfEdits: data.selfEdits || [] }; }
+
+  // 207A: giá trị nhân viên đang thấy ở các ô được tự sửa.
+  function current(p) {
+    var c = (p && p.contact) || {}, i = (p && p.info) || {};
+    return { phone: c.phone || '', email: c.email || '', addr: i.addr || '', sos_name: i.sos_name || '', sos_rel: i.sos_rel || '', sos_phone: i.sos_phone || '' };
+  }
+
+  function editForm() {
+    var input = function (key, label, type) {
+      return '<div class="form-group mb-2"><label class="small mb-1" for="se-' + key + '">' + esc(label) + '</label>' +
+        '<input class="form-control form-control-sm" id="se-' + key + '" data-se="' + key + '" type="' + (type || 'text') + '" maxlength="200" value="' + esc(draft[key]) + '"></div>';
+    };
+    return '<form id="nvEditForm" novalidate>' +
+      input('phone', 'Số điện thoại *', 'tel') + input('email', 'Email', 'email') + input('addr', 'Chỗ ở hiện tại') +
+      input('sos_name', 'Người liên hệ khẩn cấp') + input('sos_rel', 'Quan hệ') + input('sos_phone', 'SĐT khẩn cấp', 'tel') +
+      (editError ? '<div class="alert alert-danger small py-2" id="nvEditError">' + esc(editError) + '</div>' : '') +
+      '<p class="small text-gray-600 mb-2">Có hiệu lực ngay, HR được báo. Họ tên, ngày sinh, địa chỉ thường trú, tài khoản ngân hàng… vẫn cần gửi giấy tờ.</p>' +
+      '<div class="d-flex"><button type="submit" class="btn btn-primary btn-sm mr-2" id="nvEditSave"' + (saving ? ' disabled' : '') + '>' + (saving ? 'Đang lưu…' : 'Lưu') + '</button>' +
+      '<button type="button" class="btn btn-light btn-sm border" id="nvEditCancel">Hủy</button></div></form>';
+  }
 
   function row(label, value) {
     return '<div class="d-flex border-bottom py-2"><div class="text-gray-600 small" style="flex:0 0 42%">' + esc(label) + '</div><div class="text-gray-800 text-break">' + (value ? esc(value) : '—') + '</div></div>';
@@ -86,14 +107,17 @@
         '<div class="small text-gray-600">' + esc([f.no, C.date(f.start)].filter(Boolean).join(' · ')) + '</div></div>' + badge(recShort(k.status)) + '</div>';
     }).join('') + '</div>' : '<p class="mb-0 small">Chưa có giấy tờ.</p>');
 
-    var me2 = UI.card('Thông tin của tôi', '<div id="nvInfo">' +
+    var selfAt = (contact && contact.selfAt) || (info && info.selfAt);
+    var me2 = UI.card('Thông tin của tôi', (editing ? '' : '<div class="text-right mb-2"><button type="button" class="btn btn-sm btn-outline-primary" id="nvEdit">' + UI.icon('pen', 'mr-1') + 'Sửa thông tin liên hệ</button></div>') +
+      (editing ? editForm() + '<hr>' : '') + '<div id="nvInfo">' +
       row('Ngày sinh', contact && C.date(contact.dob)) + row('Số điện thoại', contact && contact.phone) + row('Email', contact && contact.email) +
       row('Mức lương', p && p.salary ? p.salary.value + ' đồng/tháng' : '') +
       row('Ngân hàng', info && info.bank) + row('Số tài khoản', info && info.account) + row('Chủ tài khoản', info && info.holder) +
       row('Đã dùng CCCD làm mã số thuế, BHXH', info && info.taxid) + row('Nơi khám chữa bệnh ban đầu', info && info.clinic) + row('Số người phụ thuộc', info && info.deps) +
       row('Người liên hệ khẩn cấp', info && [info.sos_name, info.sos_rel, info.sos_phone].filter(Boolean).join(' · ')) +
       row('Địa chỉ thường trú', info && info.home) + row('Chỗ ở hiện tại', info && info.addr) +
-      '<p class="small text-gray-600 mt-2 mb-0">Thông tin sai? Gửi phiếu thông tin hoặc giấy tờ mới ở mục bên dưới để HR cập nhật.</p></div>');
+      (selfAt ? '<p class="small text-info mt-2 mb-1" id="nvSelfAt">' + UI.icon('user-edit', 'mr-1') + 'Bạn tự cập nhật thông tin liên hệ lúc ' + esc(UI.dateTime(selfAt)) + '.</p>' : '') +
+      '<p class="small text-gray-600 mt-2 mb-0">SĐT, email, chỗ ở hiện tại, người liên hệ khẩn cấp: bấm "Sửa thông tin liên hệ". Các thông tin khác sai thì gửi giấy tờ mới ở mục bên dưới để HR cập nhật.</p></div>');
 
     var sk = Object.keys(skills).sort();
     var skillCard = UI.card('Kỹ năng', sk.length ? '<div id="nvSkills">' + sk.map(function (n) { return '<span class="skill-chip">' + esc(n) + '</span>'; }).join('') + '</div>'
@@ -142,6 +166,23 @@
 
   $(document)
     .on('click', '#logout', function () { Backend.logout(); })
+    .on('click', '#nvEdit', function () { draft = current(C.person(state(), data.code)); editing = true; editError = ''; render(); })
+    .on('click', '#nvEditCancel', function () { editing = false; editError = ''; render(); })
+    .on('input', '[data-se]', function () { draft[$(this).data('se')] = this.value; })
+    .on('submit', '#nvEditForm', function (e) {
+      e.preventDefault();
+      if (saving) return;
+      var d = {}, old = current(C.person(state(), data.code));
+      Object.keys(draft).forEach(function (k) { d[k] = String(draft[k] || '').trim(); });
+      editError = C.checkSelfEdit(d) || (Object.keys(d).every(function (k) { return d[k] === old[k]; }) ? 'Không có thay đổi nào' : '');
+      if (editError) { render(); return; }
+      saving = true; render();
+      Backend.saveSelfEdit(data.code, d, old).then(function () {
+        saving = false; editing = false;
+        UI.toast('Đã cập nhật thông tin liên hệ.');
+        return load();
+      }).catch(function (err) { saving = false; editError = Backend.message(err); render(); });
+    })
     .on('click', '#bell', function () { showBell = !showBell; if (!showBell) markSeen(); render(); })
     .on('change', '#nvType', function () { sendType = this.value; })
     .on('change', '#nvFiles', function () { pick(this.files); })

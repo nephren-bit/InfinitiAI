@@ -475,19 +475,51 @@
     // 118A: đã nghỉ việc thì không còn báo thiếu giấy tờ, hết hạn, sắp hết hạn.
     var left = leftAt(s, code), gone = !!left && left <= today;
 
+    // 207A–209A: lần nhân viên tự sửa mới nhất đè lên CV / phiếu thông tin nếu mới hơn ngày lưu kho của chúng.
+    var self = selfEdit(s, code), stamp = function (k) { return k ? k.storedAt || k.at || '' : ''; };
+    var contact = cv ? { dob: cv.fields.dob, phone: cv.fields.phone, email: cv.fields.email, from: cv.id } : null;
+    var infoOut = info ? $extend({ from: info.id }, info.fields) : null;
+    if (self && self.created_at > stamp(cv)) {
+      contact = $extend(contact || { dob: '', from: '' }, { phone: self.data.phone, email: self.data.email, selfAt: self.created_at });
+    }
+    if (self && self.created_at > stamp(info)) {
+      infoOut = $extend(infoOut || { from: '' }, { addr: self.data.addr, sos_name: self.data.sos_name, sos_rel: self.data.sos_rel, sos_phone: self.data.sos_phone, selfAt: self.created_at });
+    }
+
     return {
       code: code, name: latest.fields.name, dept: latest.fields.dept, title: latest.fields.title,
       joined: contracts.length ? contracts[0].fields.start : '',
       state: gone ? ['Đã nghỉ việc từ ' + date(left), 'dark'] : left ? ['Sắp nghỉ việc ngày ' + date(left), 'warning']
         : working ? ['Đang làm việc', 'success'] : future ? ['Chưa vào làm', 'info'] : ['Không còn hợp đồng hiệu lực', 'secondary'],
       left: left, gone: gone,
-      contact: cv ? { dob: cv.fields.dob, phone: cv.fields.phone, email: cv.fields.email, from: cv.id } : null,
-      info: info ? $extend({ from: info.id }, info.fields) : null,
+      contact: contact, info: infoOut, selfEdit: self,
       salary: paid ? { value: paid.fields.salary, from: paid.id } : null,
       records: all, missing: gone ? [] : missing,
       expired: !gone && health && health.fields.end && health.fields.end < today ? health : null,
       soon: gone ? [] : all.filter(soon)
     };
+  }
+
+  // Ô nhân viên được tự sửa (207A) và lần tự sửa mới nhất của một người.
+  var SELF_EDIT = [['phone', 'Số điện thoại'], ['email', 'Email'], ['addr', 'Chỗ ở hiện tại'],
+    ['sos_name', 'Người liên hệ khẩn cấp'], ['sos_rel', 'Quan hệ'], ['sos_phone', 'SĐT khẩn cấp']];
+  function selfEdit(s, code) {
+    return (s.selfEdits || []).filter(function (e) { return e.code === code; })
+      .sort(function (a, b) { return a.id - b.id; }).pop() || null;
+  }
+  // Các ô đã đổi trong một lần tự sửa (so với giá trị nhân viên thấy lúc sửa).
+  function selfChanged(e) {
+    return SELF_EDIT.filter(function (f) { return (e.data[f[0]] || '') !== ((e.old || {})[f[0]] || ''); }).map(function (f) { return f[1]; });
+  }
+  // 211A: kiểm tra trước khi gửi; máy chủ kiểm tra lại đúng các quy tắc này.
+  function phoneOk(v) { return /^(0|\+84)\d{9,10}$/.test(String(v || '').replace(/[ .]/g, '')); }
+  function checkSelfEdit(d) {
+    if (!d.phone) return 'Cần nhập số điện thoại';
+    if (!phoneOk(d.phone)) return 'Số điện thoại không đúng dạng';
+    if (d.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) return 'Email không đúng dạng';
+    if (d.sos_name && !d.sos_phone) return 'Có người liên hệ khẩn cấp thì cần SĐT khẩn cấp';
+    if (d.sos_phone && !phoneOk(d.sos_phone)) return 'SĐT khẩn cấp không đúng dạng';
+    return '';
   }
 
   // Trưởng phòng chỉ xem nhân viên đang thuộc phòng mình.
@@ -499,11 +531,19 @@
   function profileUrl(code) { return 'ho-so-nhan-vien.html?code=' + encodeURIComponent(code); }
 
   function tasks(s) {
-    return s.contracts.map(function (k) {
+    var out = s.contracts.map(function (k) {
       if (!canView(s, k)) return null;
       var kind = s.role === 'hr' ? HR_TASKS[k.status] : s.role === 'tp' && k.status === 'tp' ? 'Xác nhận hồ sơ' : '';
       return kind ? { kind: kind, text: k.id + ' · ' + k.fields.name, url: 'chi-tiet-hop-dong.html?id=' + k.id } : null;
     }).filter(Boolean);
+    if (s.role !== 'hr') return out;
+    // 208A: HR được báo khi nhân viên tự sửa thông tin (7 ngày gần nhất, chưa mở hồ sơ cá nhân người đó), xếp đầu danh sách.
+    var since = new Date(Date.now() - 7 * 864e5).toISOString(), seen = s.seenEdits || [];
+    return (s.selfEdits || []).filter(function (e) { return e.created_at >= since && seen.indexOf(e.id) < 0; })
+      .sort(function (a, b) { return b.id - a.id; }).map(function (e) {
+        var k = s.contracts.filter(function (x) { return x.fields.code === e.code; })[0];
+        return { kind: 'Nhân viên tự cập nhật thông tin', text: e.code + (k ? ' · ' + k.fields.name : '') + ' · ' + selfChanged(e).join(', '), url: profileUrl(e.code) };
+      }).concat(out);
   }
 
   window.Contracts = {
@@ -511,6 +551,6 @@
     need: need, direct: direct, label: label, copyOf: copyOf, secret: secret,
     day: day, date: date, plain: plain, text: text, find: find, ofCandidate: ofCandidate, canView: canView, uses: uses, hidden: hidden,
     undated: undated, clean: clean, owner: owner, hasHead: hasHead, route: route, parents: parents, validate: validate, validity: validity,
-    soon: soon, thisMonth: thisMonth, leftAt: leftAt, leftCodes: leftCodes, dueForDisposal: dueForDisposal, status: status, create: create, seed: seed, tasks: tasks, person: person, canViewPerson: canViewPerson, profileUrl: profileUrl
+    soon: soon, thisMonth: thisMonth, leftAt: leftAt, leftCodes: leftCodes, dueForDisposal: dueForDisposal, status: status, create: create, seed: seed, tasks: tasks, person: person, SELF_EDIT: SELF_EDIT, selfEdit: selfEdit, selfChanged: selfChanged, checkSelfEdit: checkSelfEdit, canViewPerson: canViewPerson, profileUrl: profileUrl
   };
 })(window);
