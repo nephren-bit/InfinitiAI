@@ -47,7 +47,7 @@
     var info = p && p.info, contact = p && p.contact, skills = {};
     data.records.forEach(function (k) { (k.skills || []).forEach(function (n) { skills[n] = 1; }); });
 
-    var head = '<nav class="navbar navbar-light bg-white shadow-sm mb-3"><div class="container px-3" style="max-width:760px">' +
+    var head = '<nav class="navbar navbar-light bg-white shadow-sm mb-3"><div class="container px-3" style="max-width:1140px">' +
       '<span class="navbar-brand mb-0 h6 text-primary font-weight-bold">Hồ sơ của tôi</span>' +
       '<div class="d-flex align-items-center"><button type="button" class="btn btn-link text-gray-600 position-relative mr-2" id="bell" aria-label="Thông báo">' + UI.icon('bell') +
         (bell.length ? '<span class="badge badge-danger badge-counter" id="bellCount">' + bell.length + '</span>' : '') + '</button>' +
@@ -58,13 +58,21 @@
       return '<div class="py-2 border-bottom small">' + badge(v) + ' ' + esc(C.TYPES[x.type]) + ' · ' + esc(x.file_name) + (x.note ? '<div class="text-danger mt-1">' + esc(x.note) + '</div>' : '') + '</div>';
     }).join('') : '<div class="small text-gray-600">Không có thông báo mới.</div>') + '</div></div>' : '';
 
-    var top = '<div class="card shadow-sm mb-3"><div class="card-body"><div class="h5 text-gray-800 mb-1" id="nvName">' + esc(name) + '</div>' +
-      '<div class="small text-gray-600">' + esc(data.code) + (p ? ' · ' + esc(p.dept) + (p.title ? ' · ' + esc(p.title) : '') : '') + '</div>' +
-      (p ? '<div class="mt-2">' + badge(p.state) + '</div>' : '') + '</div></div>';
+    // Giấy tờ còn thiếu: trên điện thoại nằm ngay dưới tên, trên máy tính nằm đầu cột phải.
+    var missingBody = !p ? '<div class="small">Chưa có giấy tờ nào được lưu kho.</div>'
+      : p.missing.length ? '<div class="font-weight-bold text-danger mb-1">' + UI.icon('exclamation-triangle', 'mr-1') + 'Còn thiếu</div>' + p.missing.map(function (m) { return '<div class="small">• ' + esc(m) + '</div>'; }).join('')
+      : '<div class="text-success font-weight-bold">' + UI.icon('check-circle', 'mr-1') + 'Đủ giấy tờ bắt buộc</div>';
+    var redo = data.submissions.filter(function (x) { return subShort(x)[0] === 'Cần bổ sung'; }).length;
 
-    var missing = '<div class="card shadow-sm mb-3"><div class="card-body" id="nvMissing">' + (!p ? '<div class="small">Chưa có giấy tờ nào được lưu kho.</div>'
-      : p.missing.length ? '<div class="font-weight-bold text-danger mb-1">Còn thiếu</div>' + p.missing.map(function (m) { return '<div class="small">• ' + esc(m) + '</div>'; }).join('')
-      : '<div class="text-success font-weight-bold">' + UI.icon('check-circle', 'mr-1') + 'Đủ giấy tờ bắt buộc</div>') + '</div></div>';
+    var top = '<div class="card shadow-sm mb-3"><div class="card-body"><div class="d-flex flex-wrap justify-content-between align-items-start">' +
+      '<div class="mr-3"><div class="h5 text-gray-800 mb-1" id="nvName">' + esc(name) + '</div>' +
+      '<div class="small text-gray-600">' + esc(data.code) + (p ? ' · ' + esc(p.dept) + (p.title ? ' · ' + esc(p.title) : '') : '') + '</div></div>' +
+      (p ? '<div class="mt-1">' + badge(p.state) + '</div>' : '') + '</div>' +
+      '<div class="d-lg-none border-top mt-3 pt-2" id="nvMissing">' + missingBody + '</div>' +
+      (redo ? '<a class="d-block alert alert-danger small mt-3 mb-0 py-2" href="#nvSent" id="nvRedo">' + UI.icon('exclamation-circle', 'mr-1') + redo + ' giấy tờ cần bổ sung, xem lý do ở mục Giấy tờ đã gửi</a>' : '') +
+      '</div></div>';
+
+    var missing = '<div class="card shadow-sm mb-3 d-none d-lg-block"><div class="card-body" id="nvMissingWide">' + missingBody + '</div></div>';
 
     var recs = data.records.slice().sort(function (a, b) { return (b.fields.start || '').localeCompare(a.fields.start || ''); });
     var docs = UI.card('Giấy tờ của tôi', recs.length ? '<div id="nvRecords">' + recs.map(function (k) {
@@ -103,7 +111,10 @@
         (x.note ? '<div class="small text-danger mt-1">' + UI.icon('exclamation-circle', 'mr-1') + esc(x.note) + '</div>' : '') + '</div>';
     }).join('') + '</div>' : '<p class="small mb-0">Bạn chưa gửi giấy tờ nào.</p>');
 
-    document.body.innerHTML = head + '<main class="container px-3 pb-4" style="max-width:760px" id="main">' + bellBox + top + missing + send + sent + docs + me2 + skillCard + '</main>';
+    // Máy tính: cột trái giấy tờ, thông tin, kỹ năng; cột phải còn thiếu, gửi cập nhật, đã gửi. Điện thoại: một cột theo thứ tự đó.
+    document.body.innerHTML = head + '<main class="container px-3 pb-4" style="max-width:1140px" id="main">' + bellBox + top +
+      '<div class="row"><div class="col-lg-7">' + docs + me2 + skillCard + '</div>' +
+      '<div class="col-lg-5">' + missing + send + sent + '</div></div></main>';
   }
 
   function load() {
