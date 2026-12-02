@@ -1,4 +1,4 @@
-// Sinh supabase/seed.sql, file của các hồ sơ seed (tools/out/seed-files) và bộ file thử tải lên (app/du-lieu-mau).
+// Sinh supabase/seed.sql, file của các hồ sơ seed (tools/out/seed-files) và bộ file thử tải lên (public/app/du-lieu-mau).
 // Chạy: node tools/build-seed.mjs   (cần Chrome)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,7 +9,7 @@ import {documentHtml, scanHtml, skillsOf, personOf, PAID, INFO_KEYS} from './doc
 import {CATALOG} from './skills.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const APP = path.join(ROOT, 'app');
+const APP = path.join(ROOT, 'public', 'app');
 const OUT = path.join(ROOT, 'tools', 'out', 'seed-files');
 const SAMPLE = path.join(APP, 'du-lieu-mau');
 const PASSWORD = 'Demo@2026';
@@ -19,7 +19,7 @@ const ONLY_SQL = process.argv.includes('--sql');
 const ctx = {console, Date, Math, JSON, Object, String, Number, Array, RegExp, localStorage: {getItem: () => null, setItem() {}, removeItem() {}}};
 ctx.window = ctx;
 vm.createContext(ctx);
-for (const f of ['contract-rules.js', 'store.js']) vm.runInContext(fs.readFileSync(path.join(APP, 'assets', f), 'utf8'), ctx);
+for (const f of ['contract-rules.js', 'store.js']) vm.runInContext(fs.readFileSync(path.join(APP, 'assets', 'core', f), 'utf8'), ctx);
 const base = ctx.Store.seed();
 
 const COPY = {idcard: 'cccd', info: 'phieu'};

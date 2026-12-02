@@ -1,10 +1,13 @@
 tools
 supabase
-scss
+tests
+docs
+deploy
+.agents
+.github
 node_modules
-gulpfile.js
 package.json
 package-lock.json
-app/screenshots.rar
-app/screenshots
+eslint.config.mjs
 *.md
+*.jpg

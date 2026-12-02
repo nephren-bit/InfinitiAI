@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>Đăng nhập</title>
+    <link rel="icon" href="data:,">
+    <link href="../vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css?family=Nunito:400,600,700,800&amp;subset=vietnamese&amp;display=swap" rel="stylesheet">
+    <link href="../css/sb-admin-2.min.css" rel="stylesheet">
+    <link href="assets/app.css" rel="stylesheet">
+</head>
+
+<body class="bg-gradient-primary">
+    <main class="container">
+        <div class="row justify-content-center">
+            <div class="col-xl-10 col-lg-12 col-md-9">
+                <div class="card o-hidden border-0 shadow-lg my-5">
+                    <div class="card-body p-0">
+                        <div class="row">
+                            <div class="col-lg-6 d-none d-lg-flex align-items-center bg-gray-100 p-5">
+                                <img src="../img/undraw_posting_photo.svg" class="img-fluid" alt="">
+                            </div>
+                            <div class="col-lg-6">
+                                <div class="p-4 p-sm-5" id="loginBody">
+                                    <div class="text-center mb-4">
+                                        <h1 class="h4 text-gray-900">Đăng nhập</h1>
+                                        <p class="small mb-0">Hệ Thống Quản Lý &amp; Số Hóa Hồ Sơ Nhân Viên</p>
+                                    </div>
+                                    <form class="user" id="loginForm" novalidate>
+                                        <div class="form-group">
+                                            <input type="email" class="form-control form-control-user" id="email" aria-label="Email" placeholder="Email">
+                                        </div>
+                                        <div class="form-group">
+                                            <input type="password" class="form-control form-control-user" id="password" aria-label="Mật khẩu" placeholder="Mật khẩu" autocomplete="current-password">
+                                        </div>
+                                        <div class="alert alert-danger small" id="error" role="alert" hidden></div>
+                                        <button class="btn btn-primary btn-user btn-block" type="submit" id="submitBtn">Đăng nhập</button>
+                                    </form>
+                                    <hr>
+                                    <div class="text-center">
+                                        <div id="demoSection">
+                                            <p class="small mb-1">Tài khoản demo (dữ liệu giả, mật khẩu điền sẵn)</p>
+                                            <div id="demoAccounts"></div>
+                                        </div>
+                                        <a class="small d-inline-block mt-3" href="#" id="activate">Lần đầu đăng nhập? Tạo mật khẩu</a>
+                                        <p class="small mt-2 mb-0" id="activateHelp" hidden>Dùng email Admin đã đăng ký cho bạn và đã được Giám đốc duyệt.</p>
+                                        <a class="small d-block mt-2" href="#" id="forgot">Quên mật khẩu?</a>
+                                        <p class="small mt-2 mb-0" id="forgotHelp" role="status" hidden>Liên hệ Admin để nhận link đặt lại qua email của bạn.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+    <script src="../vendor/jquery/jquery.min.js"></script>
+    <script src="../vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous"></script>
+    <script src="assets/core/config.js"></script>
+    <script src="assets/core/contract-rules.js"></script>
+    <script src="assets/core/store.js"></script>
+    <script src="assets/core/backend.js"></script>
+    <script src="assets/pages/login.js"></script>
+</body>
+
+</html>

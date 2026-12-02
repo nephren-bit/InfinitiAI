@@ -1,10 +1,11 @@
 node_modules
 .vercel
 .env*
+.agents/
 
 # Không đưa lên GitHub
-app/screenshots.rar
-app/screenshots/
+public/app/screenshots.rar
+public/app/screenshots/
 tools/out/
 supabase/.temp/
 supabase/.branches/
