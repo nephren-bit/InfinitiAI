@@ -39,40 +39,42 @@ Mật khẩu chung: `Demo@2026`. Màn đăng nhập có nút điền sẵn cho t
 
 | Thư mục | Nội dung |
 |---|---|
-| `app/` | Frontend: các trang HTML và `app/assets/*.js` |
-| `app/assets/config.js` | Địa chỉ Supabase và anon key (khóa công khai) |
-| `app/du-lieu-mau/` | 36 hồ sơ giả để thử tải lên (5 người × 7 loại, thêm 1 quyết định chấm dứt), mỗi hồ sơ có bản sạch và bản scan, kèm đáp án |
-| `supabase/migrations/` | Backend: bảng, hàm, trigger, phân quyền RLS, 3 kho file |
+| `public/app/` | Frontend: 9 trang HTML nghiệp vụ và `public/app/assets/{core,pages}/` |
+| `public/app/assets/core/config.js` | Địa chỉ Supabase và anon key (khóa công khai) |
+| `public/app/du-lieu-mau/` | 36 hồ sơ giả để thử tải lên (5 người × 7 loại, thêm 1 quyết định chấm dứt), mỗi hồ sơ có bản sạch và bản scan, kèm đáp án |
+| `public/{vendor,css,js,img}/` | Tài nguyên giao diện SB Admin 2 |
+| `supabase/migrations/` | Backend: bảng, hàm, trigger, phân quyền RLS, 4 kho file |
+| `supabase/patches/` | Các bản vá SQL lịch sử cho project đã cài trước |
 | `supabase/seed.sql` | Dữ liệu demo cho Supabase chạy trên máy |
 | `supabase/cai-dat-cloud.sql` | Lược đồ và dữ liệu demo gộp thành một file, để dán vào SQL Editor trên cloud |
-| `supabase/cap-nhat-*.sql` | Cập nhật cho project đã cài trước 30/11/2026, chạy theo thứ tự trong [HUONG-DAN-TRIEN-KHAI.md](HUONG-DAN-TRIEN-KHAI.md) |
-| `tools/` | Sinh dữ liệu mẫu, tải file mẫu lên, kiểm tra phân quyền (`check-rls.mjs`), test toàn bộ luồng trên Chrome (`e2e.mjs`) |
-| `vendor/`, `css/`, `js/`, `img/` | Giao diện SB Admin 2 |
+| `tools/` | Sinh dữ liệu mẫu (`build-seed.mjs`), tải file mẫu lên (`upload-seed-files.mjs`) |
+| `tests/` | Kiểm tra phân quyền (`check-rls.mjs`), unit test (`ocr-rules.test.mjs`), test E2E trên Chrome (`e2e.mjs`) |
+| `docs/` | Tài liệu triển khai ([HUONG-DAN-TRIEN-KHAI.md](docs/HUONG-DAN-TRIEN-KHAI.md)) |
 
 ## Cài đặt
 
-Chi tiết từng bước nằm trong [HUONG-DAN-TRIEN-KHAI.md](HUONG-DAN-TRIEN-KHAI.md). Tóm tắt:
+Chi tiết từng bước nằm trong [docs/HUONG-DAN-TRIEN-KHAI.md](docs/HUONG-DAN-TRIEN-KHAI.md). Tóm tắt:
 
 **Trên cloud**
 1. Tạo project Supabase.
 2. Chạy `supabase/cai-dat-cloud.sql` trong SQL Editor.
-3. Điền Project URL và anon key vào `app/assets/config.js`.
+3. Điền Project URL và anon key vào `public/app/assets/core/config.js`.
 4. Chạy các lệnh sau để tải file mẫu lên và kiểm tra phân quyền:
    ```
-   cd tools
    npm install
-   node build-seed.mjs
-   node upload-seed-files.mjs
-   node check-rls.mjs --read-only
+   npm run seed:build
+   npm run seed:upload
+   npm run test:rls:readonly
    ```
-5. Deploy thư mục gốc lên Vercel dưới dạng trang tĩnh, không cần bước build.
+5. Deploy lên Vercel (`vercel.json` trỏ `outputDirectory` về `public/`, không cần bước build).
 
 **Trên máy** (cần Docker):
 ```
+npm install
 npx supabase@2 start
 npx supabase@2 db reset
-node tools/upload-seed-files.mjs
-python -m http.server 5500 --bind 127.0.0.1
+npm run seed:upload
+npm run dev
 ```
 Sau đó mở http://127.0.0.1:5500/app/.
 
@@ -83,10 +85,9 @@ Không bao giờ đặt khóa `service_role` vào `config.js` hay vào repo.
 - HTML, jQuery, Bootstrap 4 (giao diện [SB Admin 2](https://github.com/StartBootstrap/startbootstrap-sb-admin-2), giấy phép MIT).
 - Supabase: Postgres, Auth, Storage, RLS.
 - Tesseract.js 5 và pdf.js để đọc chữ trên trình duyệt.
-- Vercel để chạy trang tĩnh.
+- Vercel để chạy trang tĩnh (`public/`).
 
 ## Giới hạn hiện tại
 
 - Quy tắc đọc chữ viết theo mẫu giấy tờ giả; giấy tờ thật có bố cục khác sẽ cần thêm quy tắc. Không đọc chữ viết tay.
-- Nút gửi link đặt lại mật khẩu mới mô phỏng, chưa gửi email thật.
-- Phân hệ tuyển dụng vẫn còn trong code nhưng đang tắt khỏi menu.
+- Nút gửi link đặt lại mật khẩu đang ở chế độ mô phỏng.

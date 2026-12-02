@@ -1,9 +1,0 @@
-{
-  "name": "ho-so-tools",
-  "private": true,
-  "type": "module",
-  "description": "Sinh dữ liệu giả, seed Supabase và test end-to-end cho app Hồ sơ nhân viên",
-  "dependencies": {
-    "@supabase/supabase-js": "2.45.4"
-  }
-}
