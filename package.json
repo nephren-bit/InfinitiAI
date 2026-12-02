@@ -13,6 +13,7 @@
     "test:e2e": "node tests/e2e.mjs http://127.0.0.1:5500/app/",
     "test:e2e:nv": "node tests/e2e-nv.mjs http://127.0.0.1:5500/app/",
     "test:nv": "node tests/check-nv.mjs",
+    "test:admin": "node tests/check-admin.mjs",
     "seed:sql": "node tools/build-seed.mjs --sql",
     "sql:sync": "node tools/sync-cloud-sql.mjs",
     "seed:build": "node tools/build-seed.mjs",
