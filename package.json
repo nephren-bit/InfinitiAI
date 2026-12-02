@@ -17,7 +17,8 @@
     "seed:sql": "node tools/build-seed.mjs --sql",
     "sql:sync": "node tools/sync-cloud-sql.mjs",
     "seed:build": "node tools/build-seed.mjs",
-    "seed:upload": "node tools/upload-seed-files.mjs"
+    "seed:upload": "node tools/upload-seed-files.mjs",
+    "seed:cloud": "node tools/seed-cloud-rich.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.45.4"
