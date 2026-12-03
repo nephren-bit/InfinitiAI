@@ -98,6 +98,14 @@ try {
     ok('TP xem bản lưu, không có nút tải về', await c.ev("!!document.querySelector('[data-doc=luu]') && !document.querySelector('#downloadDoc')"));
     ok('TP xem được bản lưu', await wait("(document.querySelector('#docImg img')||{}).naturalWidth > 500", 15000));
     await shot('05-tp-xac-nhan');
+    // 218A, 220A: lý do trả lại HR chọn sẵn; chưa chọn thì không trả được; đã chọn lý do thì không bấm xác nhận được.
+    ok('TP thấy danh sách lý do trả lại mẫu (220A)', await c.ev("[...document.querySelectorAll('#returnReason option')].some(o => o.text === 'Thông tin AI đọc sai, chưa sửa') && [...document.querySelectorAll('#returnReason option')].pop().text === 'Lý do khác…'"));
+    await click('[data-act=returnBack]'); await sleep(800);
+    ok('TP chưa chọn lý do thì không trả lại được', (await state(`Contracts.find(s, '${id}').status`)) === 'tp' && /Cần chọn lý do/.test(await text('body')));
+    await c.ev("(() => { $('#returnReason').val('Bản scan không rõ').trigger('change'); return 1 })()");
+    await click('[data-act=approve]'); await sleep(800);
+    ok('TP đã chọn lý do trả lại thì không bấm xác nhận được', (await state(`Contracts.find(s, '${id}').status`)) === 'tp');
+    await c.ev("(() => { $('#returnReason').val('').trigger('change'); return 1 })()");
     await click('[data-act=approve]');
     await sleep(1500);
     ok('TP xác nhận, chuyển Giám đốc', (await state(`Contracts.find(s, '${id}').status`)) === 'gd');

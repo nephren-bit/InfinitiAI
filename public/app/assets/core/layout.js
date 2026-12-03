@@ -59,6 +59,47 @@
       '<div class="modal-body">' + body + '</div><div class="modal-footer"><button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Hủy</button>' + footer + '</div></div></div></div>';
   }
 
+  // 218A-221A: ô chọn lý do trả lại. Chọn lý do mẫu thì có thêm ô ghi chú (không bắt buộc);
+  // chọn "Lý do khác…" thì phải tự gõ lý do.
+  var OTHER = '__other';
+  function reasonPicker(id, list, label) {
+    return '<div data-reason="' + id + '"><label for="' + id + '">' + label + '</label>' +
+      '<select class="custom-select" id="' + id + '"><option value="">— Chọn lý do —</option>' +
+        list.map(function (r) { return '<option value="' + esc(r) + '">' + esc(r) + '</option>'; }).join('') +
+        '<option value="' + OTHER + '">Lý do khác…</option></select>' +
+      '<textarea class="form-control mt-2" id="' + id + 'Other" rows="2" placeholder="Ghi lý do khác" aria-label="Lý do khác" hidden></textarea>' +
+      '<input class="form-control mt-2" id="' + id + 'More" placeholder="Ghi chú thêm (không bắt buộc)" aria-label="Ghi chú thêm" hidden></div>';
+  }
+
+  // Trả { text } hoặc { error, focus } để trang tự báo lỗi.
+  function readReason(id) {
+    var pick = $('#' + id).val() || '';
+    if (!pick) return { error: 'Cần chọn lý do trả lại.', focus: '#' + id };
+    if (pick === OTHER) {
+      var other = ($('#' + id + 'Other').val() || '').trim();
+      return other ? { text: other } : { error: 'Cần ghi lý do khác.', focus: '#' + id + 'Other' };
+    }
+    var more = ($('#' + id + 'More').val() || '').trim();
+    return { text: pick + (more ? ' – ' + more : '') };
+  }
+
+  // Có đang ghi dở lý do không (đã chọn lý do hoặc đã gõ chữ).
+  function reasonTyped(id) {
+    return !!($('#' + id).val() || ($('#' + id + 'Other').val() || '').trim() || ($('#' + id + 'More').val() || '').trim());
+  }
+
+  function resetReason(id) {
+    $('#' + id).val('');
+    $('#' + id + 'Other, #' + id + 'More').val('').prop('hidden', true);
+  }
+
+  $(document).on('change', '[data-reason] select', function () {
+    var id = this.id, other = this.value === OTHER;
+    $('#' + id + 'Other').prop('hidden', !other);
+    $('#' + id + 'More').prop('hidden', other || !this.value);
+    if (other) $('#' + id + 'Other').trigger('focus');
+  });
+
   // render() thay toàn bộ #main nên phải tự gỡ lớp nền của modal.
   function closeModal() {
     $('.modal.show').modal('hide');
@@ -208,6 +249,7 @@
 
   window.UI = {
     esc: esc, icon: icon, button: button, badge: badge, card: card, denied: denied, head: head, tile: tile, table: table, modal: modal, closeModal: closeModal,
+    reasonPicker: reasonPicker, readReason: readReason, reasonTyped: reasonTyped, resetReason: resetReason,
     contractBadge: contractBadge, validFile: validFile, inputDate: inputDate, isToday: isToday,
     date: date, dateTime: dateTime, toast: toast, mount: mount
   };

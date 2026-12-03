@@ -186,7 +186,7 @@
     return UI.card('Thông tin hồ sơ' + (edit ? ' · sửa trực tiếp' : ' · chỉ xem'), rows +
       (edit ? '<div id="routeInfo" class="small mt-3"></div><p class="small mb-0">Sửa form chỉ để sửa chỗ AI đọc sai. Hồ sơ sai nội dung thì phải tải file mới.</p>' : '') +
       (general ? '<h6 class="small font-weight-bold mt-3">Lý do chung</h6>' + general : '') +
-      (approve ? '<div class="form-group mt-3 mb-0"><label for="returnReason">Lý do chung (bắt buộc khi trả lại)</label><textarea class="form-control" id="returnReason"></textarea></div>' : ''));
+      (approve ? '<div class="form-group mt-3 mb-0">' + UI.reasonPicker('returnReason', C.RETURN_REASONS.hr, 'Lý do chung (bắt buộc khi trả lại)') + '</div>' : ''));
   }
 
   function lev(a, b) {
@@ -509,7 +509,7 @@
           break;
 
         case 'approve':
-          var typed = $('[data-new-comment], #returnReason').filter(function () { return this.value.trim(); }).length;
+          var typed = $('[data-new-comment]').filter(function () { return this.value.trim(); }).length + (UI.reasonTyped('returnReason') ? 1 : 0);
           if (typed) return fail('Bạn đang ghi ý kiến. Hãy xóa ý kiến hoặc bấm Trả lại.');
           var isLast = k.status === 'gd';
           change(isLast ? 'Giám đốc đồng ý, đã lưu kho' : 'Trưởng phòng xác nhận, chuyển Giám đốc', function (x, now) {
@@ -526,8 +526,8 @@
           break;
 
         case 'returnBack':
-          var reason = $('#returnReason').val().trim();
-          if (!reason) { $('#returnReason').trigger('focus'); return fail('Cần ghi lý do chung.'); }
+          var picked = UI.readReason('returnReason'), reason = picked.text;
+          if (picked.error) { $(picked.focus).trigger('focus'); return fail(picked.error); }
           var notes = $('[data-new-comment]').map(function () { return { field: $(this).data('new-comment'), text: this.value.trim() }; }).get()
             .filter(function (n) { return n.text; });
           var who = Store.ROLES[s.role].label;

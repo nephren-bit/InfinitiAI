@@ -75,6 +75,14 @@
 
   var HR_TASKS = { mask: 'Kiểm tra vùng che', review: 'Rà soát hồ sơ', returned: 'Sửa hồ sơ bị trả lại' };
 
+  // 218A-221A: lý do trả lại chọn sẵn; "Lý do khác…" mới phải gõ chữ.
+  var RETURN_REASONS = {
+    nv: ['Ảnh mờ, không đọc được', 'Chụp thiếu góc hoặc bị cắt mất phần giấy', 'Sai loại giấy tờ', 'Giấy tờ đã hết hạn',
+      'Thiếu trang hoặc thiếu mặt sau', 'Thông tin không khớp với hồ sơ'],
+    hr: ['Thông tin AI đọc sai, chưa sửa', 'Thiếu giấy tờ kèm theo', 'Sai loại hồ sơ', 'Ngày hiệu lực hoặc ngày hết hạn không đúng',
+      'Sai phòng ban hoặc sai nhân viên', 'Bản scan không rõ']
+  };
+
   function day(offset) {
     var d = new Date();
     d.setDate(d.getDate() + (offset || 0));
@@ -581,7 +589,7 @@
   }
 
   window.Contracts = {
-    TYPES: TYPES, STATUS: STATUS, STEPS: STEPS, FIELDS: FIELDS, PAID: PAID, REQUIRED: REQUIRED, FIT: FIT, HEALTH_GRACE: HEALTH_GRACE, healthDue: healthDue, SECRET: SECRET,
+    TYPES: TYPES, STATUS: STATUS, STEPS: STEPS, RETURN_REASONS: RETURN_REASONS, FIELDS: FIELDS, PAID: PAID, REQUIRED: REQUIRED, FIT: FIT, HEALTH_GRACE: HEALTH_GRACE, healthDue: healthDue, SECRET: SECRET,
     need: need, direct: direct, label: label, copyOf: copyOf, secret: secret,
     day: day, date: date, plain: plain, text: text, find: find, ofCandidate: ofCandidate, canView: canView, uses: uses, hidden: hidden,
     undated: undated, clean: clean, owner: owner, hasHead: hasHead, route: route, parents: parents, validate: validate, validity: validity,

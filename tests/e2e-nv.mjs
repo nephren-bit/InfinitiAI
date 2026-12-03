@@ -71,7 +71,16 @@ try {
   const cvSub = ids.find(x => /Sơ yếu/.test(x.t)), degSub = ids.find(x => /Bằng cấp/.test(x.t));
   await c.ev(`document.querySelector('[data-subret="${cvSub.id}"]').click()`);
   await sleep(600);
-  await c.ev("(() => { document.querySelector('#subNote').value = 'CV thiếu trang 2, gửi lại bản đủ'; return 1 })()");
+  // 218A-221A: lý do chọn sẵn; chưa chọn thì không trả được; "Lý do khác" mới hiện ô gõ chữ.
+  ok('HR thấy danh sách lý do mẫu khi trả lại (219A)', await c.ev("[...document.querySelectorAll('#subNote option')].some(o => o.text === 'Ảnh mờ, không đọc được') && [...document.querySelectorAll('#subNote option')].pop().text === 'Lý do khác…'"));
+  await click('#subReturnOk'); await sleep(400);
+  ok('Chưa chọn lý do thì không trả lại được', await c.ev("document.querySelectorAll('#subInbox [data-subret]').length === 2 && /Cần chọn lý do/.test(document.body.innerText)"));
+  await c.ev("(() => { $('#subNote').val('__other').trigger('change'); return 1 })()");
+  ok('Chọn "Lý do khác" thì hiện ô gõ chữ, ẩn ô ghi chú thêm', await c.ev("!document.querySelector('#subNoteOther').hidden && document.querySelector('#subNoteMore').hidden"));
+  await click('#subReturnOk'); await sleep(400);
+  ok('Lý do khác mà để trống thì không trả lại được', await c.ev("document.querySelectorAll('#subInbox [data-subret]').length === 2 && /Cần ghi lý do khác/.test(document.body.innerText)"));
+  await c.ev("(() => { $('#subNote').val('Thiếu trang hoặc thiếu mặt sau').trigger('change'); document.querySelector('#subNoteMore').value = 'CV thiếu trang 2'; return 1 })()");
+  ok('Chọn lý do mẫu thì có ô ghi chú thêm (221A)', await c.ev("document.querySelector('#subNoteOther').hidden && !document.querySelector('#subNoteMore').hidden"));
   await click('#subReturnOk');
   ok('HR trả lại CV kèm lý do', await wait("document.querySelectorAll('#subInbox [data-subret]').length === 1", 15000));
   await click('[data-subbatch]');
@@ -101,7 +110,7 @@ try {
   await wait("!!document.querySelector('#nvSent')");
   const sent = await text('#nvSent');
   ok('Nhân viên thấy bằng cấp "Đang duyệt" sau khi HR gửi duyệt (186A)', /Đang duyệt/.test(sent), sent);
-  ok('Nhân viên thấy CV "Cần bổ sung" kèm lý do (187A)', /Cần bổ sung/.test(sent) && /thiếu trang 2/.test(sent));
+  ok('Nhân viên thấy CV "Cần bổ sung" kèm lý do (187A)', /Cần bổ sung/.test(sent) && /Thiếu trang hoặc thiếu mặt sau – CV thiếu trang 2/.test(sent), sent);
   ok('Chuông báo có mục mới (194A)', (await c.ev("+((document.querySelector('#bellCount')||{}).innerText||0)")) >= 1);
   ok('Nhân viên không thấy góp ý nội bộ, đường dẫn file', !/HS-\d{4}\/|goc\.|luu\.jpg/.test(await text('#main')));
 

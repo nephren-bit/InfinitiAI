@@ -246,7 +246,7 @@
     return UI.card('Nhân viên gửi cập nhật · ' + subs.length + ' file',
       '<p class="small">Nạp cả lượt vào ô tải hồ sơ ở trên để đọc chữ và rà soát như file HR tải. "Trả lại" gửi lý do cho nhân viên để họ nộp lại.</p><div id="subInbox">' + body + '</div>') +
       UI.modal('subReturn', 'Trả lại cho nhân viên',
-        '<div class="form-group mb-0"><label for="subNote">Lý do, nhân viên sẽ thấy *</label><textarea class="form-control" id="subNote" rows="2" placeholder="Ví dụ: Ảnh mờ, chụp lại rõ cả bốn góc"></textarea></div>',
+        '<div class="form-group mb-0">' + UI.reasonPicker('subNote', C.RETURN_REASONS.nv, 'Lý do, nhân viên sẽ thấy *') + '</div>',
         '<button type="button" class="btn btn-sm btn-danger" id="subReturnOk">Trả lại</button>');
   }
 
@@ -572,10 +572,10 @@
     .on('dragleave', '#drop', function () { $(this).removeClass('over'); })
     .on('drop', '#drop', function (e) { e.preventDefault(); $(this).removeClass('over'); choose(e.originalEvent.dataTransfer.files); })
     .on('click', '[data-subbatch]', function () { loadBatch(String($(this).data('subbatch'))); })
-    .on('click', '[data-subret]', function () { subTarget = +$(this).data('subret'); $('#subNote').val(''); $('#subReturn').modal('show'); })
+    .on('click', '[data-subret]', function () { subTarget = +$(this).data('subret'); UI.resetReason('subNote'); $('#subReturn').modal('show'); })
     .on('click', '#subReturnOk', function () {
-      var note = ($('#subNote').val() || '').trim();
-      if (!note) return UI.toast('Cần ghi lý do cho nhân viên.', 'danger');
+      var r = UI.readReason('subNote'), note = r.text;
+      if (r.error) { $(r.focus).trigger('focus'); return UI.toast(r.error, 'danger'); }
       UI.closeModal();
       Backend.updateSubmission(subTarget, { status: 'returned', note: note }).then(function () {
         app.refresh();
